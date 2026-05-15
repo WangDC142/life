@@ -404,26 +404,44 @@ def load_data():
             memory = json.load(f)
     else:
         memory = {"stats": {"stress": 50, "energy": 60}, "summaries": [], "user_facts": []}
-    if "user_facts" not in memory:
-        memory["user_facts"] = []
-    if "daily_memories" not in memory:
-        memory["daily_memories"] = []
-    if "inner_goals" not in memory:
-        memory["inner_goals"] = []
-    if "pending_messages" not in memory:
-        memory["pending_messages"] = []
-    if "self_memories" not in memory:
-        memory["self_memories"] = []
-    # 向后兼容：旧格式 summaries（纯文本列表）→ 对象格式 [{text, ts}]
+
+    needs_save = False
+    for key in ["user_facts", "daily_memories", "inner_goals", "pending_messages", "self_memories"]:
+        if key not in memory:
+            memory[key] = []
+            needs_save = True
+
+    # 向后兼容：旧格式 summaries（纯文本列表）→ 对象格式
     summaries = memory.get("summaries", [])
     if summaries and isinstance(summaries[0], str):
         memory["summaries"] = [
             {"text": s, "ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S")}
             for s in summaries
         ]
-    # 清理废弃的 chat_memories 和 memory_entries 键
-    memory.pop("chat_memories", None)
-    memory.pop("memory_entries", None)
+        needs_save = True
+
+    # 清理废弃键
+    for old_key in ["chat_memories", "memory_entries"]:
+        if old_key in memory:
+            del memory[old_key]
+            needs_save = True
+
+    # 修复后立即写回磁盘，防止文件与内存不一致
+    if needs_save:
+        data = {
+            "stats": memory.get("stats", {"stress": 50, "energy": 60}),
+            "summaries": memory["summaries"][-100:],
+            "daily_memories": memory["daily_memories"][-30:],
+            "user_facts": memory["user_facts"][-20:],
+            "inner_goals": memory["inner_goals"][-5:],
+            "pending_messages": memory["pending_messages"],
+            "self_memories": memory["self_memories"][-300:],
+            "last_interaction": memory.get("last_interaction",
+                datetime.now().strftime("%Y-%m-%d %H:%M"))
+        }
+        with open(memory_file, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, indent=4)
+
     return persona, memory
 
 
