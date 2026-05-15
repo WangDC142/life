@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">朝武芳乃</string>
+    <string name="title_activity_main">朝武芳乃</string>
+    <string name="package_name">life.yoshino.app</string>
+    <string name="custom_url_scheme">life.yoshino.app</string>
+</resources>

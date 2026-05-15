@@ -1,0 +1,10 @@
+{
+  "appId": "life.yoshino.app",
+  "appName": "朝武芳乃",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true,
+    "allowNavigation": ["*"]
+  }
+}
