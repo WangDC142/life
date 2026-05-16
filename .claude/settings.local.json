@@ -35,7 +35,12 @@
       "WebSearch",
       "Bash(pip list *)",
       "Bash(python -m pip list)",
-      "Bash(python -c \"import py_compile; py_compile.compile\\('server.py', doraise=True\\); print\\('OK'\\)\")"
+      "Bash(python -c \"import py_compile; py_compile.compile\\('server.py', doraise=True\\); print\\('OK'\\)\")",
+      "Bash(taskkill /F /IM python.exe)",
+      "Bash(netstat -ano)",
+      "Bash(tasklist)",
+      "Bash(taskkill /F /PID 46764 /PID 66636)",
+      "Bash(cmd //c \"taskkill /F /IM python.exe\")"
     ]
   }
 }

@@ -625,9 +625,8 @@ function setTyping(typing) {
     if (typing) {
         statusEl.classList.add('typing');
         statusText.textContent = '对方正在输入...';
-        // 超时保护：10 秒后自动恢复
         if (typingTimer) clearTimeout(typingTimer);
-        typingTimer = setTimeout(() => setTyping(false), 10000);
+        typingTimer = setTimeout(() => setTyping(false), 30000);
     } else {
         statusEl.classList.remove('typing');
         statusText.textContent = '在线';
@@ -688,14 +687,15 @@ async function flushMessages() {
             body: JSON.stringify({ message: combined })
         });
         const data = await res.json();
+        setTyping(false);
+        await new Promise(r => setTimeout(r, 1500));
         await showYoshinoReply(data.reply, data.game_day);
         updateStats(data);
         if (data.game_time) updateGameTime(data.game_time, data.game_day);
     } catch (e) {
+        setTyping(false);
         addBubble('（连接失败，请稍后重试...）', 'other', null, currentDateStr);
     }
-
-    setTyping(false);
     isFlushing = false;
     msgInput.focus();
 
@@ -720,7 +720,12 @@ function resetIdle() {
 // 芳乃回复拆多条，依次弹出，全部弹出后 resolve
 function showYoshinoReply(text, gameDay) {
     return new Promise(resolve => {
-        const parts = text.split('|||');
+        let parts = text.split('|||');
+        // 单条时兼容模型偶尔用的 // 分隔符
+        if (parts.length === 1) {
+            const slashParts = text.split('//').map(p => p.trim()).filter(Boolean);
+            if (slashParts.length > 1) parts = slashParts;
+        }
         if (parts.length === 0) { resolve(); return; }
         let done = 0;
         parts.forEach((part, i) => {
@@ -817,7 +822,7 @@ async function init() {
             addTimeDivider(`${data.game_day} · ${data.time_desc} ${data.game_time}`);
         }
         if (saved.length === 0) {
-            showYoshinoReply(data.reply, data.game_day);
+            addBubble('将臣大人，您终于来看我了...', 'other', null, data.game_day || 1);
         } else {
             updateStats(data);
         }

@@ -428,9 +428,15 @@ def load_data():
 
     # 修复后立即写回磁盘，防止文件与内存不一致
     if needs_save:
+        cleaned = []
+        for s in memory["summaries"][-100:]:
+            if isinstance(s, str):
+                cleaned.append({"text": s, "ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S")})
+            else:
+                cleaned.append(s)
         data = {
             "stats": memory.get("stats", {"stress": 50, "energy": 60}),
-            "summaries": memory["summaries"][-100:],
+            "summaries": cleaned,
             "daily_memories": memory["daily_memories"][-30:],
             "user_facts": memory["user_facts"][-20:],
             "inner_goals": memory["inner_goals"][-5:],
@@ -446,9 +452,16 @@ def load_data():
 
 
 def save_data(stats, summaries):
+    # 防御：强制所有 summary 为对象格式，防止字符串混入导致格式回退
+    cleaned = []
+    for s in summaries[-100:]:
+        if isinstance(s, str):
+            cleaned.append({"text": s, "ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S")})
+        else:
+            cleaned.append(s)
     data = {
         "stats": stats,
-        "summaries": summaries[-100:],
+        "summaries": cleaned,
         "daily_memories": memory.get("daily_memories", [])[-30:],
         "user_facts": memory.get("user_facts", [])[-20:],
         "inner_goals": memory.get("inner_goals", [])[-5:],
@@ -872,32 +885,10 @@ def init():
 
     messages = [{"role": "system", "content": build_system_prompt()}]
 
-    init_user_msg = (
-        "（将臣大人刚刚打开聊天窗口。请根据你现在的心情和正在做的事，自然地问候他。）\n\n"
-        "【角色沉浸要求】在你的思考过程（<think>标签内）中，请遵守以下规则：\n"
-        "1. 请以角色第一人称进行内心独白，用括号包裹内心活动，例如\"（心想：……）\"\n"
-        "2. 用第一人称描写角色的内心感受，例如\"我暗自\"\"我觉得\"等\n"
-        "3. 思考内容应沉浸在角色中，通过内心独白体会情感，再决定如何回应将臣大人"
-    )
-    res = call_ai(messages + [{"role": "user", "content": init_user_msg}], endpoint="init")
-    if not res:
-        res = {"new_stress": 50, "new_energy": 50, "mood": "平静",
-               "message_to_user": "将臣大人，您来了。"}
-
-    apply_emotional_inertia(res.get("new_stress", engine.stress), res.get("mood", engine.mood))
-    engine.energy = clamp(res.get("new_energy", engine.energy))
-    reply = res.get("message_to_user", "")
-
-    messages.append({"role": "assistant", "content": reply})
-    engine.last_contact = time.time()
-
     game_day, game_hour, _, time_str = get_game_time()
-
-    # 取出待投递的主动消息
     pending = memory.get("pending_messages", [])
 
     return jsonify({
-        "reply": reply,
         "stats": stats_dict(),
         "mood": engine.mood,
         "activity": engine.activity,
@@ -919,7 +910,7 @@ def poll():
 
     # 定时生活快照（每 12 小时生成一条自我反思日记）
     now_ts = time.time()
-    if now_ts - last_self_snapshot > 43200 and ai_lock.acquire(blocking=False):
+    if now_ts - last_self_snapshot > 7200 and ai_lock.acquire(blocking=False):
         try:
             recent_self = memory.get("self_memories", [])[-15:]
             if recent_self:
