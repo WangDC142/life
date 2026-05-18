@@ -40,7 +40,10 @@
       "Bash(netstat -ano)",
       "Bash(tasklist)",
       "Bash(taskkill /F /PID 46764 /PID 66636)",
-      "Bash(cmd //c \"taskkill /F /IM python.exe\")"
+      "Bash(cmd //c \"taskkill /F /IM python.exe\")",
+      "Bash(dir \"D:\\\\1sora\\\\life\\\\\" 2>&1)",
+      "Bash(python *)",
+      "WebFetch(domain:platform.kimi.com)"
     ]
   }
 }

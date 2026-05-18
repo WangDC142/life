@@ -30,6 +30,12 @@ MEMORY_FILE = "yoshino_memory.json"
 
 client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
 
+# ========== Kimi 视觉 API（图片描述） ==========
+VISION_API_KEY = "sk-mrc9my4gANg4NiObGVcs8gS2pjjmgoFK2ZF5OQo55lRpppKX"
+VISION_BASE_URL = "https://api.moonshot.cn/v1"
+VISION_MODEL = "moonshot-v1-8k-vision-preview"
+vision_client = OpenAI(api_key=VISION_API_KEY, base_url=VISION_BASE_URL)
+
 ai_lock = threading.Lock()
 last_self_snapshot = time.time()  # 定时生活快照计时器
 
@@ -225,6 +231,189 @@ MOOD_DYNAMICS = {
     "平静": {"rise": 0.40, "fall": 0.40},
 }
 
+# ========== 天气引擎 ==========
+WEATHER_TRANSITIONS = {
+    "晴":  {"晴": 0.70, "阴": 0.20, "小雨": 0.08, "大雨": 0.02},
+    "阴":  {"晴": 0.20, "阴": 0.55, "小雨": 0.20, "大雨": 0.05},
+    "小雨": {"晴": 0.15, "阴": 0.25, "小雨": 0.50, "大雨": 0.10},
+    "大雨": {"晴": 0.05, "阴": 0.15, "小雨": 0.30, "大雨": 0.50},
+}
+
+SEASON_RAIN_MOD = {"春": 1.2, "夏": 1.5, "秋": 1.0, "冬": 0.5}
+
+WEATHER_ATMOSPHERE = {
+    "晴":  {"humidity": 0.30, "brightness": 0.90, "quietness": 0.40, "outdoor_energy": 0.90, "comfort": 0.80},
+    "阴":  {"humidity": 0.60, "brightness": 0.30, "quietness": 0.50, "outdoor_energy": 0.40, "comfort": 0.50},
+    "小雨": {"humidity": 0.80, "brightness": 0.30, "quietness": 0.70, "outdoor_energy": 0.20, "comfort": 0.40},
+    "大雨": {"humidity": 0.95, "brightness": 0.15, "quietness": 0.85, "outdoor_energy": 0.05, "comfort": 0.20},
+}
+
+SEASON_ATMOSPHERE = {
+    "春": {"humidity": 0.0, "brightness": 0.0, "quietness": -0.1, "outdoor_energy": 0.1, "comfort": 0.1},
+    "夏": {"humidity": 0.1, "brightness": 0.05, "quietness": -0.2, "outdoor_energy": 0.2, "comfort": -0.1},
+    "秋": {"humidity": 0.0, "brightness": -0.05, "quietness": 0.1, "outdoor_energy": 0.0, "comfort": 0.1},
+    "冬": {"humidity": -0.2, "brightness": -0.1, "quietness": 0.25, "outdoor_energy": -0.2, "comfort": -0.15},
+}
+
+
+class WeatherEngine:
+    def __init__(self, saved_state=None):
+        if saved_state and "weather" in saved_state:
+            self.current = saved_state["weather"]
+            self.changed_at = saved_state.get("weather_changed_at", time.time())
+            self.history = saved_state.get("weather_history", [])
+        else:
+            self.current = "晴"
+            self.changed_at = time.time()
+            self.history = []
+        self._recheck_interval = 21600  # 6小时最短间隔，真实天气锋面不会几小时就过境
+
+    def tick(self, season):
+        now = time.time()
+        if now - self.changed_at >= self._recheck_interval and random.random() < 0.08:
+            self._transition(season)
+            self.changed_at = now
+            today = datetime.now().strftime("%m月%d日")
+            self.history.append({"date": today, "weather": self.current})
+            if len(self.history) > 7:
+                self.history = self.history[-7:]
+
+    def _transition(self, season):
+        base = WEATHER_TRANSITIONS.get(self.current, WEATHER_TRANSITIONS["晴"]).copy()
+        mod = SEASON_RAIN_MOD.get(season, 1.0)
+        for k in ["小雨", "大雨"]:
+            base[k] *= mod
+        total = sum(base.values())
+        for k in base:
+            base[k] /= total
+        r = random.random()
+        cumulative = 0
+        for weather, prob in base.items():
+            cumulative += prob
+            if r <= cumulative:
+                self.current = weather
+                return
+
+    def get_streak(self, weather):
+        count = 0
+        for entry in reversed(self.history):
+            if entry["weather"] == weather:
+                count += 1
+            else:
+                break
+        return count
+
+    def was_recently(self, weather, days=7):
+        cutoff = len(self.history) - days
+        for entry in self.history[cutoff:]:
+            if entry["weather"] == weather:
+                return True
+        return False
+
+    def to_dict(self):
+        return {
+            "weather": self.current,
+            "weather_changed_at": self.changed_at,
+            "weather_history": self.history[-7:],
+        }
+
+
+class CalendarContext:
+    WEEKDAY_JP = ["月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"]
+    EXAM_DATES = {"06-20", "06-21", "06-22", "01-15", "01-16", "01-17"}
+    FESTIVAL_DATES = {"08-15": "夏祭り", "01-01": "初詣", "05-05": "端午の節句"}
+
+    def get_weekday_jp(self):
+        return self.WEEKDAY_JP[datetime.now().weekday()]
+
+    def get_season(self, month=None):
+        if month is None:
+            month = datetime.now().month
+        if 3 <= month <= 5: return "春"
+        if 6 <= month <= 8: return "夏"
+        if 9 <= month <= 11: return "秋"
+        return "冬"
+
+    def get_school_period(self):
+        today = datetime.now().strftime("%m-%d")
+        if today in self.EXAM_DATES:
+            return "考试周"
+        month = datetime.now().month
+        day = datetime.now().day
+        if (month == 7 and day >= 21) or (month == 8) or (month == 9 and day <= 1):
+            return "假期"
+        if month == 12 and day >= 25:
+            return "假期"
+        return "通常"
+
+    def get_today_festival(self):
+        today = datetime.now().strftime("%m-%d")
+        return self.FESTIVAL_DATES.get(today)
+
+    def is_weekend(self):
+        return datetime.now().weekday() >= 5
+
+
+class WorldState:
+    def __init__(self, saved_state=None):
+        if saved_state and "atmosphere" in saved_state:
+            self.dimensions = dict(saved_state["atmosphere"])
+        else:
+            self.dimensions = {"humidity": 0.5, "brightness": 0.5, "quietness": 0.5,
+                               "outdoor_energy": 0.5, "comfort": 0.7}
+        self._targets = dict(self.dimensions)
+        self._drift_rate = 0.002
+
+    def set_targets_from_context(self, weather, season, game_hour):
+        target = dict(WEATHER_ATMOSPHERE.get(weather, WEATHER_ATMOSPHERE["晴"]))
+        sa = SEASON_ATMOSPHERE.get(season, {})
+        for dim in target:
+            target[dim] = max(0.05, min(0.95, target[dim] + sa.get(dim, 0.0)))
+        if 22 <= game_hour or game_hour < 5:
+            target["brightness"] = 0.10
+            target["quietness"] = 0.90
+            target["outdoor_energy"] = 0.05
+        elif 19 <= game_hour < 22:
+            target["brightness"] = max(0.10, target["brightness"] - 0.40)
+            target["quietness"] = min(0.90, target["quietness"] + 0.20)
+        elif 17 <= game_hour < 19:
+            target["brightness"] = max(0.15, target["brightness"] - 0.20)
+            target["quietness"] = min(0.85, target["quietness"] + 0.10)
+        elif 5 <= game_hour < 7:
+            target["brightness"] = max(0.20, target["brightness"] - 0.30)
+            target["quietness"] = min(0.85, target["quietness"] + 0.30)
+        self._targets = target
+
+    def tick(self):
+        for dim in self.dimensions:
+            diff = self._targets[dim] - self.dimensions[dim]
+            step = diff * self._drift_rate + random.uniform(-0.008, 0.008)
+            self.dimensions[dim] = max(0.05, min(0.95, self.dimensions[dim] + step))
+
+    def to_natural_language(self):
+        h = self.dimensions["humidity"]
+        b = self.dimensions["brightness"]
+        q = self.dimensions["quietness"]
+        o = self.dimensions["outdoor_energy"]
+        c = self.dimensions["comfort"]
+        phrases = []
+        if h > 0.75: phrases.append("空气黏糊糊的")
+        elif h > 0.55: phrases.append("空气潮潮的")
+        if b > 0.80: phrases.append("阳光很好")
+        elif b < 0.20: phrases.append("天色暗沉")
+        elif b < 0.40: phrases.append("灰蒙蒙的")
+        if q > 0.75: phrases.append("只听得见雨声")
+        elif q > 0.55: phrases.append("很安静")
+        if o > 0.70: phrases.append("外面很热闹")
+        elif o < 0.20: phrases.append("路上没人")
+        if c < 0.30: phrases.append("整个人有点烦躁")
+        elif c > 0.75: phrases.append("让人安心的氛围")
+        return " · ".join(phrases) if phrases else ""
+
+    def to_dict(self):
+        return {"atmosphere": {k: round(v, 3) for k, v in self.dimensions.items()}}
+
+
 # ========== 芳乃的生活引擎 ==========
 class YoshinoEngine:
     def __init__(self):
@@ -238,7 +427,15 @@ class YoshinoEngine:
         self.last_event_time = time.time()
         self.last_proactive = time.time()
         self.recent_events = []
-        self.pending_event = None  # 当前等待分享的事件
+        self.pending_event = None
+        # World Mood Layer
+        self.world = WorldState()
+        self.weather_engine = WeatherEngine()
+        self.calendar = CalendarContext()
+        self.stress_baseline = 25
+        self.energy_modifier = 1.0
+        self._last_hard_event = ""
+        self._last_hard_event_time = 0
 
     def _update_activity(self, game_hour):
         """根据游戏时段切换芳乃当前活动"""
@@ -266,26 +463,48 @@ class YoshinoEngine:
     def tick(self):
         """每次轮询时调用，推进生活模拟。返回 None 或 (event_desc, ai_prompt, urgency)"""
         now = time.time()
+        _, game_hour, _, _ = get_game_time()
 
         # 0. 更新当前活动
-        _, game_hour, _, _ = get_game_time()
         self._update_activity(game_hour)
 
+        # === 世界情绪层：天气 → 氛围 → 潜在影响 ===
+        season = self.calendar.get_season()
+        self.weather_engine.tick(season)
+        self.world.set_targets_from_context(self.weather_engine.current, season, game_hour)
+        self.world.tick()
+
+        h = self.world.dimensions["humidity"]
+        b = self.world.dimensions["brightness"]
+        q = self.world.dimensions["quietness"]
+        c = self.world.dimensions["comfort"]
+
+        self.stress_baseline = 15 + int((1 - c) * 15 + h * 10)
+        self.energy_modifier = min(1.25, 1.0 + h * 0.30)
+        self.introspection_bias = min(0.7, q * 0.4 + (1 - b) * 0.3)
+        self.proactive_urge = min(0.4, q * 0.2 + (1 - c) * 0.2)
+        # === 世界情绪层结束 ===
+
         # 1. 自然状态变化
-
-        # 疲劳：白天缓慢消耗，夜间恢复（降低每次变化幅度，适配现实时间 5s/poll）
         if 6 <= game_hour < 22:
-            self.energy = max(10, self.energy - random.uniform(0, 0.02))
+            self.energy = max(10, self.energy - random.uniform(0, 0.02) * self.energy_modifier)
         else:
-            self.energy = min(100, self.energy + random.uniform(0.02, 0.05))
+            recovery = random.uniform(0.02, 0.05) * (2.0 - self.energy_modifier)
+            self.energy = min(100, self.energy + recovery)
 
-        # 寂寞值：随时间逐渐升高（约6小时达到可触发点），有人互动时重置
         idle_hours = (now - self.last_contact) / 3600
         self.loneliness = min(95, 15 + idle_hours * 12)
 
-        # stress 和 mood 不由引擎随机修改，完全由 AI 在对话中设定
+        # 2. 硬事件优先（从世界状态检测，不随机生成）
+        hard_event = self._detect_hard_event()
+        if hard_event:
+            self.last_event_time = now
+            self.recent_events.append(hard_event)
+            if len(self.recent_events) > 20:
+                self.recent_events = self.recent_events[-20:]
+            return hard_event
 
-        # 2. 随机事件生成（每 30-120 分钟可能发生一件事）
+        # 3. 随机事件生成（每 30-120 分钟）
         elapsed = now - self.last_event_time
         if elapsed > random.uniform(1800, 7200):
             self.last_event_time = now
@@ -296,7 +515,7 @@ class YoshinoEngine:
                     self.recent_events = self.recent_events[-20:]
                 return event
 
-        # 3. 即使没有事件，高寂寞也可能触发（概率降低，适配现实时间）
+        # 4. 高寂寞触发
         if self.loneliness > 65 and random.random() < 0.05:
             return ("想念涌上心头", "你感到有些寂寞，想主动找将臣大人说说话。请根据你现在的心情自然地发一条消息。", 50)
 
@@ -321,7 +540,7 @@ class YoshinoEngine:
             "上午": [
                 ("课间同学在讨论你没听过的流行话题", "同学们在聊你不懂的东西，你有点不知所措。想和将臣大人说说这份小孤单。", 45),
                 ("老师表扬了你的作业", "被老师夸奖了很开心，第一个想告诉的人就是将臣大人。", 50),
-                ("窗外下起了小雨", "下雨了，你担心将臣大人有没有带伞。想关心他一下。", 60),
+
             ],
             "中午": [
                 ("和同学们一起吃便当很开心", "午饭时同学们聊得很开心，你想把这份日常的幸福感分享给将臣大人。", 40),
@@ -365,17 +584,89 @@ class YoshinoEngine:
 
         return random.choice(events) if events else None
 
+    def _detect_hard_event(self):
+        """检测硬事件（从世界状态推导，不随机生成）。返回 (event_desc, ai_prompt, urgency) 或 None"""
+        now = time.time()
+        if now - self._last_hard_event_time < 14400:
+            return None
+
+        weather = self.weather_engine.current
+        season = self.calendar.get_season()
+        school = self.calendar.get_school_period()
+        event = None
+
+        # 祭典当日
+        today_festival = self.calendar.get_today_festival()
+        if today_festival:
+            event = (
+                f"今天是{today_festival}，神社里很热闹",
+                f"今天神社的{today_festival}活动开始了，参拜的人比平时多了不少。虽然有点忙但心情很好，想和将臣大人说说今天的热闹。",
+                65
+            )
+
+        # 久雨初晴（≥3天连续雨天后首次放晴）
+        if weather == "晴":
+            rain_streak = 0
+            for entry in reversed(self.weather_engine.history[:-1] if len(self.weather_engine.history) > 1 else self.weather_engine.history):
+                if entry["weather"] in ("小雨", "大雨"):
+                    rain_streak += 1
+                else:
+                    break
+            if rain_streak >= 3:
+                event = (
+                    "久违的晴天，空气里还有雨水的味道",
+                    "下了好几天的雨终于停了，阳光从云缝里漏下来。整个人都觉得轻快了不少，想和将臣大人分享这份晴朗。",
+                    55
+                )
+
+        # 考试周
+        if school == "考试周" and self._last_hard_event != "exam_period":
+            today_md = datetime.now().strftime("%m-%d")
+            if today_md in CalendarContext.EXAM_DATES:
+                event = (
+                    "考试周到了，有点紧张",
+                    "考试周开始了，你有些紧张。昨晚复习到挺晚的，但总觉得还没完全准备好。想和将臣大人说说话缓解一下压力。",
+                    70
+                )
+
+        # 初雪（冬季首次大雨 = 雪）
+        if weather == "大雨" and season == "冬":
+            recent_heavy = self.weather_engine.was_recently("大雨", days=7)
+            if not recent_heavy:
+                event = (
+                    "今天下了大雪，神社的屋顶都白了",
+                    "今年第一场雪来了，神社的屋顶覆上了一层白色。空气很安静很冷，你想叫将臣大人也看看。",
+                    60
+                )
+
+        # 新学期
+        month = datetime.now().month
+        day = datetime.now().day
+        if (month == 4 and day == 1) or (month == 9 and day == 1):
+            if self._last_hard_event != "new_semester":
+                event = (
+                    "新学期开始了",
+                    "新学期开始了，换了新的教室和课程表。心里有些期待也有些不安，想和将臣大人说说新学期的事。",
+                    55
+                )
+
+        if event:
+            self._last_hard_event = event[0]
+            self._last_hard_event_time = now
+        return event
+
     def should_message(self, event_urgency):
         """判定芳乃是否决定发消息（害羞过滤器）"""
         now = time.time()
         idle_hours = (now - self.last_contact) / 3600
 
-        # 计算冲动值
+        # 计算冲动值（世界氛围的 proactive_urge 轻微推高冲动）
         urge = (
             event_urgency * 0.45 +
             self.loneliness * 0.30 +
             (100 - self.energy) * 0.10 +
-            idle_hours * 0.15
+            idle_hours * 0.15 +
+            self.proactive_urge * 15
         )
 
         # 害羞系数：芳乃有时会犹豫
@@ -448,6 +739,22 @@ def load_data():
         with open(memory_file, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, indent=4)
 
+    # 加载世界状态（向后兼容：旧 memory 无此字段自动初始化）
+    world_data = memory.get("world_state", None)
+    if world_data:
+        engine.world = WorldState(world_data)
+        engine.weather_engine = WeatherEngine(world_data)
+    # 无需 else —— engine.__init__ 已用默认值初始化
+
+    # 恢复计时器，避免重启丢失进度
+    global last_self_snapshot
+    saved_snapshot = memory.get("last_self_snapshot")
+    if saved_snapshot:
+        last_self_snapshot = saved_snapshot
+    saved_event_time = memory.get("last_event_time")
+    if saved_event_time:
+        engine.last_event_time = saved_event_time
+
     return persona, memory
 
 
@@ -467,7 +774,13 @@ def save_data(stats, summaries):
         "inner_goals": memory.get("inner_goals", [])[-5:],
         "pending_messages": memory.get("pending_messages", []),
         "self_memories": memory.get("self_memories", [])[-300:],
-        "last_interaction": datetime.now().strftime("%Y-%m-%d %H:%M")
+        "last_interaction": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "world_state": {
+            **engine.weather_engine.to_dict(),
+            **engine.world.to_dict(),
+        },
+        "last_self_snapshot": last_self_snapshot,
+        "last_event_time": engine.last_event_time,
     }
     with open(MEMORY_FILE, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=4)
@@ -579,6 +892,7 @@ def compress_memories():
                 s for s in summaries
                 if (s["text"] if isinstance(s, dict) else s) not in to_compress
             ]
+            save_data({"stress": engine.stress, "energy": engine.energy}, memory["summaries"])
     except Exception:
         pass  # 压缩失败不阻塞，下次 poll 重试
 
@@ -601,28 +915,73 @@ def robust_json_decode(text):
         return None
 
 
-AI_LOG_FILE = "ai_log.jsonl"
+AI_LOG_FILE = "ai_log.csv"
 AI_LOG_MAX = 200
 
-
-def _log_ai(endpoint, data):
-    """追加 AI 原始返回到 JSONL 日志"""
+def _log_chat(ts, user_msg, image_desc, ai_reply):
+    """追加一条对话记录到 CSV 日志（用户+AI 合为一行）"""
+    import csv as _csv
     try:
-        entry = json.dumps({
-            "ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
-            "endpoint": endpoint,
-            "raw": data
-        }, ensure_ascii=False)
-        lines = []
-        if os.path.exists(AI_LOG_FILE):
-            with open(AI_LOG_FILE, 'r', encoding='utf-8') as f:
-                lines = [l.strip() for l in f if l.strip()]
-        lines.append(entry)
-        lines = lines[-AI_LOG_MAX:]
-        with open(AI_LOG_FILE, 'w', encoding='utf-8') as f:
-            f.write('\n'.join(lines) + '\n')
+        file_exists = os.path.exists(AI_LOG_FILE)
+        rows = []
+        if file_exists:
+            with open(AI_LOG_FILE, 'r', encoding='utf-8-sig', newline='') as f:
+                reader = _csv.reader(f)
+                header = next(reader, None)
+                rows = list(reader)
+        else:
+            header = ["ts", "user_message", "image_description", "ai_reply"]
+
+        # 转义换行符，保证每行是独立 CSV 行
+        def escape(s):
+            return s.replace('\n', '\\n').replace('\r', '\\r') if s else ""
+
+        rows.append([ts, escape(user_msg), escape(image_desc), escape(ai_reply)])
+        rows = rows[-AI_LOG_MAX:]
+
+        with open(AI_LOG_FILE, 'w', encoding='utf-8-sig', newline='') as f:
+            writer = _csv.writer(f)
+            writer.writerow(header)
+            writer.writerows(rows)
     except Exception:
         pass
+
+
+def _log_event(endpoint, data):
+    """追加非对话事件到 CSV 日志（compress/snapshot/poll）；chat 由 /api/chat 自己记"""
+    if endpoint == "chat":
+        return
+    _log_chat(datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
+              f"[{endpoint}]", "",
+              data.get("text", data.get("message_to_user", str(data)[:200])))
+
+
+def describe_image(base64_data):
+    """调 Kimi 视觉模型，返回图片的中文描述。失败返回空字符串。"""
+    if not base64_data or not base64_data.strip():
+        return ""
+    # 去掉可能的 data:image/...;base64, 前缀
+    b64 = base64_data.strip()
+    if "," in b64 and b64.startswith("data:"):
+        b64 = b64.split(",", 1)[1]
+    try:
+        resp = vision_client.chat.completions.create(
+            model=VISION_MODEL,
+            messages=[{
+                "role": "user",
+                "content": [
+                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
+                    {"type": "text", "text": "请用中文描述这张照片的内容。包括场景、人物（如果有）、氛围、光线、值得注意的细节。80-150字，自然口语化，不要评价照片质量。"}
+                ]
+            }],
+            max_tokens=256,
+            temperature=0.5,
+        )
+        text = resp.choices[0].message.content
+        return text.strip() if text else ""
+    except Exception as e:
+        print(f"[Vision API error] {e}")
+        return ""
 
 
 def call_ai(messages, expect_json=True, enable_thinking=True, endpoint=""):
@@ -645,10 +1004,10 @@ def call_ai(messages, expect_json=True, enable_thinking=True, endpoint=""):
             if expect_json:
                 res = robust_json_decode(content)
                 if res:
-                    _log_ai(endpoint, res)
+                    _log_event(endpoint, res)
                     return res
             else:
-                _log_ai(endpoint, {"text": content})
+                _log_event(endpoint, {"text": content})
                 return content
         except Exception as e:
             if attempt == 1:
@@ -733,7 +1092,37 @@ def semantic_search(query, summaries=None, daily=None, self_entries=None, top_n=
 persona, memory = load_data()
 
 
-def build_system_prompt(user_query=None):
+def _atmosphere_text(eng):
+    """生成氛围描述——只输出中文短句，不输出数字"""
+    parts = []
+    w = eng.weather_engine.current
+    atm = eng.world
+    # 天气
+    parts.append({"晴": "天气晴朗", "阴": "天气阴沉", "小雨": "下着小雨", "大雨": "下着大雨"}.get(w, w))
+    # 曜日 + 季节
+    parts.append(eng.calendar.get_weekday_jp())
+    parts.append(eng.calendar.get_season())
+    # 学校阶段（非常规时显示）
+    school = eng.calendar.get_school_period()
+    if school != "通常":
+        parts.append(school)
+    # 祭典
+    festival = eng.calendar.get_today_festival()
+    if festival:
+        parts.append(f"今日是{festival}")
+    # 氛围片段（不包含数字）
+    atmos = atm.to_natural_language()
+    if atmos:
+        parts.append(atmos)
+    # 连续阴雨提示
+    if w in ("小雨", "大雨"):
+        streak = eng.weather_engine.get_streak(w)
+        if streak >= 3:
+            parts.append(f"已经连续下了{streak}天雨")
+    return " · ".join(parts)
+
+
+def build_system_prompt(user_query=None, image_description=None):
     _, game_hour, _, time_str = get_game_time()
     tod = time_of_day(game_hour)
 
@@ -800,6 +1189,15 @@ def build_system_prompt(user_query=None):
     else:
         goals_text = "（还没有特别在意的事）"
 
+    image_section = ""
+    if image_description:
+        image_section = f"""【此刻的画面】
+将臣大人刚才发来了一张照片。画面描述：{image_description}
+你身处另一个世界，但能通过这张照片看到他的世界一隅。请根据你对画面的感受自然地回应他。
+不要解释你如何看到的，就像收到恋人发来的照片那样，自然地聊画面里的内容就好。
+
+"""
+
     return f"""{persona}
 【关于将臣大人，你所知道的】:
 {facts_text}
@@ -811,9 +1209,8 @@ def build_system_prompt(user_query=None):
 【过往的日子】: {daily_text}
 【刚才刷到的热搜和话题】:
 {social_text}
-【此刻】: {get_game_time()[0]} {tod} {time_str} · {engine.activity} · 距上次对话：{gap_text}
+{image_section}【此刻】: {get_game_time()[0]} {tod} {time_str} · {_atmosphere_text(engine)} · {engine.activity} · 距上次对话：{gap_text}
 【状态】: 心情 {engine.mood}({engine.mood_counter}) · 压力 {engine.stress} · 精力 {engine.energy} · 寂寞感 {engine.loneliness}
-【重要】将臣大人现在可以在聊天中使用表情符号了。你在回复中也要自然地使用 emoji 表情，直接打出 😊✨💦😅🥰 这类字符。不是讨论表情功能，而是直接把 emoji 打出来。
 """
 
 
@@ -834,13 +1231,22 @@ def chat():
     data = request.json
     user_msg = data.get('message', '')
 
-    if not user_msg.strip():
+    # 图片描述（Kimi 视觉皮层）
+    image_b64 = data.get('image', '')
+    image_desc = describe_image(image_b64) if image_b64 else ""
+    if not user_msg.strip() and not image_desc:
         return jsonify({"reply": "将臣大人，您什么都没说呢...", "stats": stats_dict()})
 
-    # 刷新系统时间上下文（传入用户消息用于语义检索）
-    messages[0] = {"role": "system", "content": build_system_prompt(user_query=user_msg)}
+    # 如果只发图没说话，给一个默认消息
+    display_msg = user_msg.strip() if user_msg.strip() else "（发来了一张照片）"
 
-    messages.append({"role": "user", "content": user_msg})
+    # 刷新系统时间上下文（传入用户消息用于语义检索，含图片描述）
+    messages[0] = {"role": "system", "content": build_system_prompt(user_query=user_msg, image_description=image_desc)}
+
+    user_content = display_msg
+    if image_desc:
+        user_content += f"\n[系统提示：将臣大人刚才发了一张照片。照片的视觉描述如下：{image_desc}]"
+    messages.append({"role": "user", "content": user_content})
     res = call_ai(messages, endpoint="chat")
 
     if not res:
@@ -849,6 +1255,7 @@ def chat():
     apply_emotional_inertia(res.get("new_stress", engine.stress), res.get("mood", engine.mood))
     engine.energy = clamp(res.get("new_energy", engine.energy))
     reply = res.get("message_to_user", "...")
+    _log_chat(datetime.now().strftime("%Y-%m-%dT%H:%M:%S"), user_msg, image_desc, reply)
 
     messages.append({"role": "assistant", "content": reply})
 
@@ -908,9 +1315,9 @@ def poll():
     if random.random() < 0.03:
         compress_memories()
 
-    # 定时生活快照（每 12 小时生成一条自我反思日记）
+    # 定时生活快照（每 8 小时生成一条自我反思日记，一天三次）
     now_ts = time.time()
-    if now_ts - last_self_snapshot > 7200 and ai_lock.acquire(blocking=False):
+    if now_ts - last_self_snapshot > 28800 and ai_lock.acquire(blocking=False):
         try:
             recent_self = memory.get("self_memories", [])[-15:]
             if recent_self:
@@ -1068,7 +1475,15 @@ def state():
         "game_time": time_str,
         "game_day": game_day,
         "time_desc": time_of_day(game_hour),
-        "recent_events": engine.recent_events[-5:] if engine.recent_events else []
+        "recent_events": engine.recent_events[-5:] if engine.recent_events else [],
+        "world": {
+            "weather": engine.weather_engine.current,
+            "atmosphere": {k: round(v, 3) for k, v in engine.world.dimensions.items()},
+            "season": engine.calendar.get_season(),
+            "weekday": engine.calendar.get_weekday_jp(),
+            "stress_baseline": engine.stress_baseline,
+            "energy_modifier": round(engine.energy_modifier, 3),
+        }
     })
 
 
@@ -1091,10 +1506,11 @@ def apply_emotional_inertia(ai_stress, ai_mood):
     old_stress = engine.stress
     old_mood = engine.mood
 
-    # 1. Stress 平滑（按目标 mood 区分升降速度）
+    # 1. Stress 平滑（按目标 mood 区分升降速度），世界氛围影响下限
     dyn = MOOD_DYNAMICS.get(ai_mood, {"rise": 0.5, "fall": 0.5})
     factor = dyn["rise"] if ai_stress > old_stress else dyn["fall"]
-    engine.stress = clamp(int(old_stress * (1 - factor) + ai_stress * factor))
+    smoothed = int(old_stress * (1 - factor) + ai_stress * factor)
+    engine.stress = clamp(max(smoothed, engine.stress_baseline))
 
     # 2. Mood 概率切换
     if ai_mood != old_mood:

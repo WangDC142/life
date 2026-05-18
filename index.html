@@ -227,6 +227,21 @@ body {
 }
 
 
+/* --- 图片预览 --- */
+.image-preview {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 12px; background: #f0f0f0; border-top: 1px solid #e0e0e0;
+}
+.image-preview img { width: 60px; height: 60px; object-fit: cover; border-radius: 4px; }
+.preview-remove {
+    background: #999; color: #fff; border: none; border-radius: 50%;
+    width: 22px; height: 22px; font-size: 12px; cursor: pointer; line-height: 22px; text-align: center;
+}
+
+/* 气泡内的图片 */
+.bubble-img { cursor: pointer; transition: opacity 0.2s; }
+.bubble-img:hover { opacity: 0.85; }
+
 /* --- 底部输入栏 --- */
 .input-bar {
     background: #f7f7f8;
@@ -370,10 +385,17 @@ body {
         <div class="time-divider"><span id="timeLabel"></span></div>
     </div>
 
+    <!-- 图片预览区 -->
+    <div class="image-preview" id="imagePreview" style="display:none">
+        <img id="previewThumb" src="" alt="预览">
+        <button class="preview-remove" onclick="clearImage()" title="移除图片">✕</button>
+    </div>
+
     <!-- 输入栏 -->
+    <input type="file" id="imageInput" accept="image/*" style="display:none" onchange="onFilePicked(event)">
     <div class="input-bar">
         <button class="btn" title="表情" onclick="event.stopPropagation(); emojiPicker.classList.contains('show') ? closeEmojiPicker() : openEmojiPicker()">😊</button>
-        <button class="btn" title="更多">＋</button>
+        <button class="btn" title="发图片" onclick="document.getElementById('imageInput').click()">＋</button>
         <textarea id="msgInput" rows="1" placeholder="说点什么吧..." maxlength="500"></textarea>
         <button class="btn btn-send" id="sendBtn" onclick="sendMsg()">发送</button>
     </div>
@@ -418,6 +440,75 @@ const emojiTabs = document.getElementById('emojiTabs');
 const emojiGrid = document.getElementById('emojiGrid');
 let currentEmojiCat = '';
 
+// ========== 图片发送 ==========
+let currentImageBase64 = '';  // 当前选中图片的 base64（含 data:image/... 前缀）
+
+function onFilePicked(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { toast('请选择图片文件'); return; }
+    const reader = new FileReader();
+    reader.onload = function() {
+        compressAndSet(reader.result);
+    };
+    reader.readAsDataURL(file);
+}
+
+function compressAndSet(dataUrl) {
+    const img = new Image();
+    img.onload = function() {
+        const maxW = 800, maxH = 800;
+        let w = img.width, h = img.height;
+        if (w > maxW || h > maxH) {
+            const ratio = Math.min(maxW / w, maxH / h);
+            w = Math.round(w * ratio);
+            h = Math.round(h * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        currentImageBase64 = canvas.toDataURL('image/jpeg', 0.7);
+        document.getElementById('previewThumb').src = currentImageBase64;
+        document.getElementById('imagePreview').style.display = 'flex';
+        document.getElementById('imageInput').value = '';
+    };
+    img.src = dataUrl;
+}
+
+function clearImage() {
+    currentImageBase64 = '';
+    document.getElementById('imagePreview').style.display = 'none';
+    document.getElementById('previewThumb').src = '';
+}
+
+// 粘贴图片
+document.addEventListener('paste', function(e) {
+    const items = e.clipboardData.items;
+    for (const item of items) {
+        if (item.type.startsWith('image/')) {
+            e.preventDefault();
+            const blob = item.getAsFile();
+            const reader = new FileReader();
+            reader.onload = function() { compressAndSet(reader.result); };
+            reader.readAsDataURL(blob);
+            return;
+        }
+    }
+});
+
+// 拖拽图片
+const chatAreaEl = document.getElementById('chatArea');
+chatAreaEl.addEventListener('dragover', function(e) { e.preventDefault(); });
+chatAreaEl.addEventListener('drop', function(e) {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = function() { compressAndSet(reader.result); };
+    reader.readAsDataURL(file);
+});
+
 // ========== 状态 ==========
 let currentDateStr = '';
 let isPolling = false;
@@ -436,8 +527,17 @@ function saveMessages() {
         const timestamp = row.dataset.timestamp || '';
         const dateStr = row.dataset.gameDay || '';
         const bubble = row.querySelector('.bubble');
-        const text = bubble ? bubble.textContent : '';
-        if (text) data.push({ text, side, timestamp, gameDay: dateStr });
+        const imgEl = bubble ? bubble.querySelector('img.bubble-img') : null;
+        const imgSrc = imgEl ? imgEl.src : '';
+        // 纯文本（移除图片 alt 文本）
+        let text = '';
+        if (bubble) {
+            const clone = bubble.cloneNode(true);
+            const imgs = clone.querySelectorAll('img');
+            imgs.forEach(i => i.remove());
+            text = clone.textContent.trim();
+        }
+        if (text || imgSrc) data.push({ text, side, timestamp, gameDay: dateStr, image: imgSrc });
     });
     if (data.length > MAX_MESSAGES) {
         data.splice(0, data.length - MAX_MESSAGES);
@@ -580,7 +680,7 @@ function addEventTag(text) {
     chatArea.appendChild(div);
 }
 
-function addBubble(text, side, timestamp, dateStr) {
+function addBubble(text, side, timestamp, dateStr, imageBase64) {
     const ts = timestamp || timeStr();
     const date = dateStr || currentDateStr;
     const showTs = shouldShowTime(date, ts);
@@ -607,7 +707,23 @@ function addBubble(text, side, timestamp, dateStr) {
 
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
-    bubble.textContent = text;
+    if (imageBase64 && side === 'me') {
+        const img = document.createElement('img');
+        img.src = imageBase64;
+        img.className = 'bubble-img';
+        img.style.maxWidth = '200px';
+        img.style.borderRadius = '4px';
+        img.style.display = 'block';
+        bubble.appendChild(img);
+        if (text && text.trim() && text.trim() !== '（发来了一张照片）') {
+            const txt = document.createElement('div');
+            txt.style.marginTop = '6px';
+            txt.textContent = text;
+            bubble.appendChild(txt);
+        }
+    } else {
+        bubble.textContent = text;
+    }
     wrap.appendChild(bubble);
 
     row.appendChild(avatar);
@@ -642,15 +758,18 @@ let isFlushing = false;
 
 async function sendMsg() {
     const text = msgInput.value.trim();
-    if (!text) return;
+    const img = currentImageBase64;
+    if (!text && !img) return;
 
     // 气泡立刻显示
-    addBubble(text, 'me', null, currentDateStr);
+    const displayText = text || (img ? '（发来了一张照片）' : '');
+    addBubble(displayText, 'me', null, currentDateStr, img);
+    clearImage();  // 立刻清除预览，图片已随气泡显示
     msgInput.value = '';
     msgInput.style.height = 'auto';
 
-    // 加入待发队列
-    pendingMessages.push(text);
+    // 加入待发队列（图片和文字一起存）
+    pendingMessages.push({ text, image: img || '' });
 
     // 第一条消息入队时启动 30 秒硬上限
     if (pendingMessages.length === 1 && !isFlushing) {
@@ -674,9 +793,22 @@ async function flushMessages() {
     clearTimeout(hardCapTimer);
     isFlushing = true;
 
-    const messages = [...pendingMessages];
+    const queue = [...pendingMessages];
     pendingMessages = [];
-    const combined = messages.join('\n');
+    // 合并文字（对象格式 {text, image}）
+    const texts = queue.map(m => typeof m === 'string' ? m : (m.text || '')).filter(t => t);
+    const combined = texts.join('\n');
+    // 取队列中最后一张非空图片
+    let img = '';
+    for (let i = queue.length - 1; i >= 0; i--) {
+        if (typeof queue[i] === 'object' && queue[i].image) {
+            img = queue[i].image;
+            break;
+        }
+    }
+    clearImage();
+
+    if (!combined && !img) { isFlushing = false; return; }
 
     setTyping(true);
 
@@ -684,7 +816,7 @@ async function flushMessages() {
         const res = await fetch('/api/chat', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ message: combined })
+            body: JSON.stringify({ message: combined, image: img || '' })
         });
         const data = await res.json();
         setTyping(false);
@@ -775,40 +907,11 @@ async function init() {
     const saved = loadMessages();
     if (saved.length > 0) {
         saved.forEach(msg => {
-            if (!msg || !msg.text || !msg.side) return;
+            if (!msg || !msg.side) return;
+            if (!msg.text && !msg.image) return;
             const ts = (typeof msg.timestamp === 'string' && msg.timestamp.includes(':')) ? msg.timestamp : '';
             const date = (msg.gameDay && typeof msg.gameDay === 'string') ? msg.gameDay : '';
-            const showTs = shouldShowTime(date, ts);
-            if (showTs) {
-                lastMessageTime = ts;
-                lastMessageDay = date;
-                const divider = document.createElement('div');
-                divider.className = 'time-divider';
-                divider.innerHTML = `<span>${dayTimeStr(date, ts)}</span>`;
-                chatArea.appendChild(divider);
-            }
-
-            const row = document.createElement('div');
-            row.className = `msg-row ${msg.side}`;
-            row.dataset.timestamp = ts;
-            row.dataset.gameDay = date;
-
-            const avatar = document.createElement('div');
-            avatar.className = 'avatar';
-            avatar.textContent = msg.side === 'me' ? '🙋' : '🌸';
-
-            const wrap = document.createElement('div');
-            wrap.className = 'bubble-wrap';
-
-            const bubble = document.createElement('div');
-            bubble.className = 'bubble';
-            bubble.textContent = msg.text;
-            wrap.appendChild(bubble);
-
-            row.appendChild(avatar);
-            row.appendChild(wrap);
-
-            chatArea.appendChild(row);
+            addBubble(msg.text || '', msg.side, ts, date, msg.image || null);
         });
     }
 
