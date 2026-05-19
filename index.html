@@ -392,7 +392,7 @@ body {
     </div>
 
     <!-- 输入栏 -->
-    <input type="file" id="imageInput" accept="image/*" style="display:none" onchange="onFilePicked(event)">
+    <input type="file" id="imageInput" accept="image/*,video/*" style="display:none" onchange="onFilePicked(event)">
     <div class="input-bar">
         <button class="btn" title="表情" onclick="event.stopPropagation(); emojiPicker.classList.contains('show') ? closeEmojiPicker() : openEmojiPicker()">😊</button>
         <button class="btn" title="发图片" onclick="document.getElementById('imageInput').click()">＋</button>
@@ -440,49 +440,85 @@ const emojiTabs = document.getElementById('emojiTabs');
 const emojiGrid = document.getElementById('emojiGrid');
 let currentEmojiCat = '';
 
-// ========== 图片发送 ==========
-let currentImageBase64 = '';  // 当前选中图片的 base64（含 data:image/... 前缀）
+// ========== 图片/视频发送 ==========
+let currentMediaBase64 = '';   // base64（含 data:... 前缀）
+let currentMediaType = '';     // 'image' 或 'video'
 
 function onFilePicked(e) {
     const file = e.target.files[0];
     if (!file) return;
-    if (!file.type.startsWith('image/')) { toast('请选择图片文件'); return; }
-    const reader = new FileReader();
-    reader.onload = function() {
-        compressAndSet(reader.result);
-    };
-    reader.readAsDataURL(file);
+    if (file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = function() { compressImage(reader.result); };
+        reader.readAsDataURL(file);
+    } else if (file.type.startsWith('video/')) {
+        if (file.size > 30 * 1024 * 1024) { toast('视频不能超过 30MB'); return; }
+        const reader = new FileReader();
+        reader.onload = function() { setMedia(reader.result, 'video'); };
+        reader.readAsDataURL(file);
+    } else {
+        toast('不支持的格式'); return;
+    }
 }
 
-function compressAndSet(dataUrl) {
+function compressImage(dataUrl) {
     const img = new Image();
     img.onload = function() {
         const maxW = 800, maxH = 800;
         let w = img.width, h = img.height;
         if (w > maxW || h > maxH) {
             const ratio = Math.min(maxW / w, maxH / h);
-            w = Math.round(w * ratio);
-            h = Math.round(h * ratio);
+            w = Math.round(w * ratio); h = Math.round(h * ratio);
         }
         const canvas = document.createElement('canvas');
         canvas.width = w; canvas.height = h;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, w, h);
-        currentImageBase64 = canvas.toDataURL('image/jpeg', 0.7);
-        document.getElementById('previewThumb').src = currentImageBase64;
-        document.getElementById('imagePreview').style.display = 'flex';
-        document.getElementById('imageInput').value = '';
+        setMedia(canvas.toDataURL('image/jpeg', 0.7), 'image');
     };
     img.src = dataUrl;
 }
 
-function clearImage() {
-    currentImageBase64 = '';
-    document.getElementById('imagePreview').style.display = 'none';
-    document.getElementById('previewThumb').src = '';
+function setMedia(dataUrl, type) {
+    currentMediaBase64 = dataUrl;
+    currentMediaType = type;
+    const preview = document.getElementById('imagePreview');
+    const thumb = document.getElementById('previewThumb');
+    if (type === 'video') {
+        thumb.src = '';
+        // 用 video 元素显示预览
+        let vid = preview.querySelector('video');
+        if (!vid) {
+            vid = document.createElement('video');
+            vid.style.cssText = 'width:80px;height:80px;object-fit:cover;border-radius:4px;';
+            vid.controls = false; vid.muted = true;
+            vid.setAttribute('playsinline', '');
+            thumb.parentNode.insertBefore(vid, thumb.nextSibling);
+        }
+        vid.src = dataUrl;
+        vid.style.display = 'block';
+        thumb.style.display = 'none';
+    } else {
+        const vid = preview.querySelector('video');
+        if (vid) vid.style.display = 'none';
+        thumb.style.display = 'block';
+        thumb.src = dataUrl;
+    }
+    preview.style.display = 'flex';
+    document.getElementById('imageInput').value = '';
 }
 
-// 粘贴图片
+function clearImage() {
+    currentMediaBase64 = '';
+    currentMediaType = '';
+    const preview = document.getElementById('imagePreview');
+    preview.style.display = 'none';
+    document.getElementById('previewThumb').src = '';
+    const vid = preview.querySelector('video');
+    if (vid) { vid.src = ''; vid.style.display = 'none'; }
+}
+
+// 粘贴
 document.addEventListener('paste', function(e) {
     const items = e.clipboardData.items;
     for (const item of items) {
@@ -490,23 +526,30 @@ document.addEventListener('paste', function(e) {
             e.preventDefault();
             const blob = item.getAsFile();
             const reader = new FileReader();
-            reader.onload = function() { compressAndSet(reader.result); };
+            reader.onload = function() { compressImage(reader.result); };
             reader.readAsDataURL(blob);
             return;
         }
     }
 });
 
-// 拖拽图片
+// 拖拽
 const chatAreaEl = document.getElementById('chatArea');
 chatAreaEl.addEventListener('dragover', function(e) { e.preventDefault(); });
 chatAreaEl.addEventListener('drop', function(e) {
     e.preventDefault();
     const file = e.dataTransfer.files[0];
-    if (!file || !file.type.startsWith('image/')) return;
-    const reader = new FileReader();
-    reader.onload = function() { compressAndSet(reader.result); };
-    reader.readAsDataURL(file);
+    if (!file) return;
+    if (file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = function() { compressImage(reader.result); };
+        reader.readAsDataURL(file);
+    } else if (file.type.startsWith('video/')) {
+        if (file.size > 30 * 1024 * 1024) { toast('视频不能超过 30MB'); return; }
+        const reader = new FileReader();
+        reader.onload = function() { setMedia(reader.result, 'video'); };
+        reader.readAsDataURL(file);
+    }
 });
 
 // ========== 状态 ==========
@@ -528,16 +571,17 @@ function saveMessages() {
         const dateStr = row.dataset.gameDay || '';
         const bubble = row.querySelector('.bubble');
         const imgEl = bubble ? bubble.querySelector('img.bubble-img') : null;
-        const imgSrc = imgEl ? imgEl.src : '';
-        // 纯文本（移除图片 alt 文本）
+        const vidEl = bubble ? bubble.querySelector('video.bubble-video') : null;
+        const mediaSrc = imgEl ? imgEl.src : (vidEl ? vidEl.src : '');
+        const mediaT = vidEl ? 'video' : 'image';
+        // 纯文本
         let text = '';
         if (bubble) {
             const clone = bubble.cloneNode(true);
-            const imgs = clone.querySelectorAll('img');
-            imgs.forEach(i => i.remove());
+            clone.querySelectorAll('img,video').forEach(e => e.remove());
             text = clone.textContent.trim();
         }
-        if (text || imgSrc) data.push({ text, side, timestamp, gameDay: dateStr, image: imgSrc });
+        if (text || mediaSrc) data.push({ text, side, timestamp, gameDay: dateStr, image: mediaSrc, media_type: mediaT });
     });
     if (data.length > MAX_MESSAGES) {
         data.splice(0, data.length - MAX_MESSAGES);
@@ -680,7 +724,7 @@ function addEventTag(text) {
     chatArea.appendChild(div);
 }
 
-function addBubble(text, side, timestamp, dateStr, imageBase64) {
+function addBubble(text, side, timestamp, dateStr, mediaBase64, mediaType) {
     const ts = timestamp || timeStr();
     const date = dateStr || currentDateStr;
     const showTs = shouldShowTime(date, ts);
@@ -707,15 +751,24 @@ function addBubble(text, side, timestamp, dateStr, imageBase64) {
 
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
-    if (imageBase64 && side === 'me') {
-        const img = document.createElement('img');
-        img.src = imageBase64;
-        img.className = 'bubble-img';
-        img.style.maxWidth = '200px';
-        img.style.borderRadius = '4px';
-        img.style.display = 'block';
-        bubble.appendChild(img);
-        if (text && text.trim() && text.trim() !== '（发来了一张照片）') {
+    if (mediaBase64 && side === 'me') {
+        if (mediaType === 'video') {
+            const vid = document.createElement('video');
+            vid.src = mediaBase64;
+            vid.controls = true;
+            vid.className = 'bubble-video';
+            vid.style.cssText = 'max-width:200px;max-height:300px;border-radius:4px;display:block;';
+            vid.setAttribute('playsinline', '');
+            vid.preload = 'metadata';
+            bubble.appendChild(vid);
+        } else {
+            const img = document.createElement('img');
+            img.src = mediaBase64;
+            img.className = 'bubble-img';
+            img.style.cssText = 'max-width:200px;border-radius:4px;display:block;';
+            bubble.appendChild(img);
+        }
+        if (text && text.trim() && !text.trim().startsWith('（发来了一张') && !text.trim().startsWith('（发来了一段')) {
             const txt = document.createElement('div');
             txt.style.marginTop = '6px';
             txt.textContent = text;
@@ -758,18 +811,20 @@ let isFlushing = false;
 
 async function sendMsg() {
     const text = msgInput.value.trim();
-    const img = currentImageBase64;
-    if (!text && !img) return;
+    const mediaB64 = currentMediaBase64;
+    const mediaType = currentMediaType;
+    if (!text && !mediaB64) return;
 
     // 气泡立刻显示
-    const displayText = text || (img ? '（发来了一张照片）' : '');
-    addBubble(displayText, 'me', null, currentDateStr, img);
-    clearImage();  // 立刻清除预览，图片已随气泡显示
+    const mediaLabel = mediaType === 'video' ? '（发来了一段视频）' : (mediaB64 ? '（发来了一张照片）' : '');
+    const displayText = text || mediaLabel;
+    addBubble(displayText, 'me', null, currentDateStr, mediaB64, mediaType);
+    clearImage();
     msgInput.value = '';
     msgInput.style.height = 'auto';
 
-    // 加入待发队列（图片和文字一起存）
-    pendingMessages.push({ text, image: img || '' });
+    // 加入待发队列
+    pendingMessages.push({ text, image: mediaB64 || '', media_type: mediaType || 'image' });
 
     // 第一条消息入队时启动 30 秒硬上限
     if (pendingMessages.length === 1 && !isFlushing) {
@@ -795,14 +850,15 @@ async function flushMessages() {
 
     const queue = [...pendingMessages];
     pendingMessages = [];
-    // 合并文字（对象格式 {text, image}）
+    // 合并文字（对象格式 {text, image, media_type}）
     const texts = queue.map(m => typeof m === 'string' ? m : (m.text || '')).filter(t => t);
     const combined = texts.join('\n');
-    // 取队列中最后一张非空图片
-    let img = '';
+    // 取队列中最后一份非空媒体
+    let img = '', mediaType = '';
     for (let i = queue.length - 1; i >= 0; i--) {
         if (typeof queue[i] === 'object' && queue[i].image) {
             img = queue[i].image;
+            mediaType = queue[i].media_type || 'image';
             break;
         }
     }
@@ -816,7 +872,7 @@ async function flushMessages() {
         const res = await fetch('/api/chat', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ message: combined, image: img || '' })
+            body: JSON.stringify({ message: combined, image: img || '', media_type: mediaType || 'image' })
         });
         const data = await res.json();
         setTyping(false);
@@ -911,7 +967,7 @@ async function init() {
             if (!msg.text && !msg.image) return;
             const ts = (typeof msg.timestamp === 'string' && msg.timestamp.includes(':')) ? msg.timestamp : '';
             const date = (msg.gameDay && typeof msg.gameDay === 'string') ? msg.gameDay : '';
-            addBubble(msg.text || '', msg.side, ts, date, msg.image || null);
+            addBubble(msg.text || '', msg.side, ts, date, msg.image || null, msg.media_type || 'image');
         });
     }
 

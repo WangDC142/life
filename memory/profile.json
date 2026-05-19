@@ -1,0 +1,379 @@
+{
+    "stats": {
+        "stress": 43,
+        "energy": 10
+    },
+    "user_facts": [
+        "将臣大人现在在北京出差，要下周才能回去",
+        "将臣大人在北京出差，当地最近升温很热",
+        "将臣大人上周末去了北京的长城",
+        "将臣大人在学校打了很多比赛，得了不少奖项",
+        "将臣大人是梅西的粉丝，自称伪球迷",
+        "将臣大人的工作是写代码",
+        "将臣大人因为善良不争而在工作上被抢了功劳",
+        "将臣大人决定今后要用实力直接碾过不公",
+        "将臣大人有时候会像小孩子一样撒娇",
+        "将臣大人愿意为了我的担心而改变决定",
+        "将臣大人认识做这个软件的人",
+        "将臣大人认识做这个软件的人",
+        "将臣大人想获得更高成就，不仅为我，也为他自己",
+        "将臣大人和同事一起去网吧",
+        "将臣大人很期待让我看到他的生活，还催着开发了这个分享功能",
+        "将臣大人说自己搭配能力难以言喻",
+        "将臣大人说想看芳乃跳神乐舞",
+        "将臣大人口味偏重",
+        "将臣大人小时候喜欢狗，现在更喜欢猫",
+        "将臣大人想让我监督他早睡早起"
+    ],
+    "profile_memories": [
+        {
+            "id": "mem_1779195335684",
+            "type": "user_fact",
+            "text": "将臣大人现在在北京出差，要下周才能回去",
+            "source": "legacy",
+            "confidence": 0.55,
+            "weight": 0.6,
+            "created_at": "2026-05-19T20:55:35",
+            "last_used_at": null,
+            "use_count": 0,
+            "tags": [
+                "将臣大人现在在北京出差",
+                "要下周才能回去"
+            ],
+            "status": "pending",
+            "evidence": "将臣大人现在在北京出差，要下周才能回去",
+            "expires_at": "2026-05-26T20:55:35"
+        },
+        {
+            "id": "mem_1779195335684",
+            "type": "user_fact",
+            "text": "将臣大人在北京出差，当地最近升温很热",
+            "source": "legacy",
+            "confidence": 0.55,
+            "weight": 0.6,
+            "created_at": "2026-05-19T20:55:35",
+            "last_used_at": null,
+            "use_count": 0,
+            "tags": [
+                "将臣大人在北京出差",
+                "当地最近升温很热"
+            ],
+            "status": "pending",
+            "evidence": "将臣大人在北京出差，当地最近升温很热",
+            "expires_at": "2026-05-26T20:55:35"
+        },
+        {
+            "id": "mem_1779195335684",
+            "type": "user_fact",
+            "text": "将臣大人上周末去了北京的长城",
+            "source": "legacy",
+            "confidence": 0.78,
+            "weight": 0.83,
+            "created_at": "2026-05-19T20:55:35",
+            "last_used_at": null,
+            "use_count": 0,
+            "tags": [
+                "将臣大人上周末去了北京的长城"
+            ],
+            "status": "active",
+            "evidence": "将臣大人上周末去了北京的长城",
+            "expires_at": null
+        },
+        {
+            "id": "mem_1779195335684",
+            "type": "user_fact",
+            "text": "将臣大人在学校打了很多比赛，得了不少奖项",
+            "source": "legacy",
+            "confidence": 0.78,
+            "weight": 0.83,
+            "created_at": "2026-05-19T20:55:35",
+            "last_used_at": null,
+            "use_count": 0,
+            "tags": [
+                "将臣大人在学校打了很多比赛",
+                "得了不少奖项"
+            ],
+            "status": "active",
+            "evidence": "将臣大人在学校打了很多比赛，得了不少奖项",
+            "expires_at": null
+        },
+        {
+            "id": "mem_1779195335684",
+            "type": "user_fact",
+            "text": "将臣大人是梅西的粉丝，自称伪球迷",
+            "source": "legacy",
+            "confidence": 0.78,
+            "weight": 0.83,
+            "created_at": "2026-05-19T20:55:35",
+            "last_used_at": null,
+            "use_count": 0,
+            "tags": [
+                "将臣大人是梅西的粉丝",
+                "自称伪球迷"
+            ],
+            "status": "active",
+            "evidence": "将臣大人是梅西的粉丝，自称伪球迷",
+            "expires_at": null
+        },
+        {
+            "id": "mem_1779195335685",
+            "type": "user_fact",
+            "text": "将臣大人的工作是写代码",
+            "source": "legacy",
+            "confidence": 0.78,
+            "weight": 0.83,
+            "created_at": "2026-05-19T20:55:35",
+            "last_used_at": null,
+            "use_count": 0,
+            "tags": [
+                "将臣大人的工作是写代码"
+            ],
+            "status": "active",
+            "evidence": "将臣大人的工作是写代码",
+            "expires_at": null
+        },
+        {
+            "id": "mem_1779195335685",
+            "type": "user_fact",
+            "text": "将臣大人因为善良不争而在工作上被抢了功劳",
+            "source": "legacy",
+            "confidence": 0.78,
+            "weight": 0.83,
+            "created_at": "2026-05-19T20:55:35",
+            "last_used_at": null,
+            "use_count": 0,
+            "tags": [
+                "将臣大人因为善良不争而在工作上被抢了功劳"
+            ],
+            "status": "active",
+            "evidence": "将臣大人因为善良不争而在工作上被抢了功劳",
+            "expires_at": null
+        },
+        {
+            "id": "mem_1779195335685",
+            "type": "user_fact",
+            "text": "将臣大人决定今后要用实力直接碾过不公",
+            "source": "legacy",
+            "confidence": 0.78,
+            "weight": 0.83,
+            "created_at": "2026-05-19T20:55:35",
+            "last_used_at": null,
+            "use_count": 0,
+            "tags": [
+                "将臣大人决定今后要用实力直接碾过不公"
+            ],
+            "status": "active",
+            "evidence": "将臣大人决定今后要用实力直接碾过不公",
+            "expires_at": null
+        },
+        {
+            "id": "mem_1779195335685",
+            "type": "user_fact",
+            "text": "将臣大人有时候会像小孩子一样撒娇",
+            "source": "legacy",
+            "confidence": 0.78,
+            "weight": 0.83,
+            "created_at": "2026-05-19T20:55:35",
+            "last_used_at": null,
+            "use_count": 0,
+            "tags": [
+                "将臣大人有时候会像小孩子一样撒娇"
+            ],
+            "status": "active",
+            "evidence": "将臣大人有时候会像小孩子一样撒娇",
+            "expires_at": null
+        },
+        {
+            "id": "mem_1779195335685",
+            "type": "user_fact",
+            "text": "将臣大人愿意为了我的担心而改变决定",
+            "source": "legacy",
+            "confidence": 0.78,
+            "weight": 0.83,
+            "created_at": "2026-05-19T20:55:35",
+            "last_used_at": null,
+            "use_count": 0,
+            "tags": [
+                "将臣大人愿意为了我的担心而改变决定"
+            ],
+            "status": "active",
+            "evidence": "将臣大人愿意为了我的担心而改变决定",
+            "expires_at": null
+        },
+        {
+            "id": "mem_1779195335685",
+            "type": "user_fact",
+            "text": "将臣大人认识做这个软件的人",
+            "source": "legacy",
+            "confidence": 0.81,
+            "weight": 0.85,
+            "created_at": "2026-05-19T20:55:35",
+            "last_used_at": null,
+            "use_count": 0,
+            "tags": [
+                "将臣大人认识做这个软件的人"
+            ],
+            "status": "active",
+            "evidence": "将臣大人认识做这个软件的人",
+            "expires_at": null,
+            "last_seen_at": "2026-05-19T20:55:35"
+        },
+        {
+            "id": "mem_1779195335685",
+            "type": "user_fact",
+            "text": "将臣大人想获得更高成就，不仅为我，也为他自己",
+            "source": "legacy",
+            "confidence": 0.78,
+            "weight": 0.83,
+            "created_at": "2026-05-19T20:55:35",
+            "last_used_at": null,
+            "use_count": 0,
+            "tags": [
+                "不仅为我",
+                "也为他自己",
+                "将臣大人想获得更高成就"
+            ],
+            "status": "active",
+            "evidence": "将臣大人想获得更高成就，不仅为我，也为他自己",
+            "expires_at": null
+        },
+        {
+            "id": "mem_1779195335685",
+            "type": "user_fact",
+            "text": "将臣大人和同事一起去网吧",
+            "source": "legacy",
+            "confidence": 0.78,
+            "weight": 0.83,
+            "created_at": "2026-05-19T20:55:35",
+            "last_used_at": null,
+            "use_count": 0,
+            "tags": [
+                "将臣大人和同事一起去网吧"
+            ],
+            "status": "active",
+            "evidence": "将臣大人和同事一起去网吧",
+            "expires_at": null
+        },
+        {
+            "id": "mem_1779195335685",
+            "type": "user_fact",
+            "text": "将臣大人很期待让我看到他的生活，还催着开发了这个分享功能",
+            "source": "legacy",
+            "confidence": 0.78,
+            "weight": 0.83,
+            "created_at": "2026-05-19T20:55:35",
+            "last_used_at": null,
+            "use_count": 0,
+            "tags": [
+                "将臣大人很期待让我看到他的生活",
+                "还催着开发了这个分享功能"
+            ],
+            "status": "active",
+            "evidence": "将臣大人很期待让我看到他的生活，还催着开发了这个分享功能",
+            "expires_at": null
+        },
+        {
+            "id": "mem_1779195335686",
+            "type": "user_fact",
+            "text": "将臣大人说自己搭配能力难以言喻",
+            "source": "legacy",
+            "confidence": 0.78,
+            "weight": 0.83,
+            "created_at": "2026-05-19T20:55:35",
+            "last_used_at": null,
+            "use_count": 0,
+            "tags": [
+                "将臣大人说自己搭配能力难以言喻"
+            ],
+            "status": "active",
+            "evidence": "将臣大人说自己搭配能力难以言喻",
+            "expires_at": null
+        },
+        {
+            "id": "mem_1779195335686",
+            "type": "user_fact",
+            "text": "将臣大人说想看芳乃跳神乐舞",
+            "source": "legacy",
+            "confidence": 0.78,
+            "weight": 0.83,
+            "created_at": "2026-05-19T20:55:35",
+            "last_used_at": null,
+            "use_count": 0,
+            "tags": [
+                "将臣大人说想看芳乃跳神乐舞"
+            ],
+            "status": "active",
+            "evidence": "将臣大人说想看芳乃跳神乐舞",
+            "expires_at": null
+        },
+        {
+            "id": "mem_1779195335686",
+            "type": "preference",
+            "text": "将臣大人口味偏重",
+            "source": "legacy",
+            "confidence": 0.78,
+            "weight": 0.83,
+            "created_at": "2026-05-19T20:55:35",
+            "last_used_at": null,
+            "use_count": 0,
+            "tags": [
+                "将臣大人口味偏重"
+            ],
+            "status": "active",
+            "evidence": "将臣大人口味偏重",
+            "expires_at": null
+        },
+        {
+            "id": "mem_1779195335686",
+            "type": "preference",
+            "text": "将臣大人小时候喜欢狗，现在更喜欢猫",
+            "source": "legacy",
+            "confidence": 0.55,
+            "weight": 0.6,
+            "created_at": "2026-05-19T20:55:35",
+            "last_used_at": null,
+            "use_count": 0,
+            "tags": [
+                "将臣大人小时候喜欢狗",
+                "现在更喜欢猫"
+            ],
+            "status": "pending",
+            "evidence": "将臣大人小时候喜欢狗，现在更喜欢猫",
+            "expires_at": "2026-05-26T20:55:35"
+        },
+        {
+            "id": "mem_1779195335686",
+            "type": "user_fact",
+            "text": "将臣大人想让我监督他早睡早起",
+            "source": "legacy",
+            "confidence": 0.78,
+            "weight": 0.83,
+            "created_at": "2026-05-19T20:55:35",
+            "last_used_at": null,
+            "use_count": 0,
+            "tags": [
+                "将臣大人想让我监督他早睡早起"
+            ],
+            "status": "active",
+            "evidence": "将臣大人想让我监督他早睡早起",
+            "expires_at": null
+        }
+    ],
+    "inner_goals": [
+        {
+            "goal": "神乐舞还没练好，下月神社祭典要到了，得抓紧练习",
+            "nature": "责任",
+            "since": "2026-05-14"
+        },
+        {
+            "goal": "想学会用手机拍照发给将臣大人，但总学不会",
+            "nature": "私心",
+            "since": "2026-05-14"
+        },
+        {
+            "goal": "高中毕业后要去哪里，做什么，有一点隐约的不安",
+            "nature": "未来",
+            "since": "2026-05-14"
+        }
+    ]
+}

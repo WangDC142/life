@@ -43,7 +43,22 @@
       "Bash(cmd //c \"taskkill /F /IM python.exe\")",
       "Bash(dir \"D:\\\\1sora\\\\life\\\\\" 2>&1)",
       "Bash(python *)",
-      "WebFetch(domain:platform.kimi.com)"
+      "WebFetch(domain:platform.kimi.com)",
+      "Bash(java -version)",
+      "Bash(where java *)",
+      "Bash(where javac *)",
+      "Read(//c/Program Files/Java/**)",
+      "Read(//c/Program Files \\(x86\\)/**)",
+      "Bash(export JAVA_HOME=\"C:/Program Files/Java/jdk-26.0.1\")",
+      "Bash(export ANDROID_HOME=\"$HOME/AppData/Local/Android/Sdk\")",
+      "Bash(export PATH=\"$JAVA_HOME/bin:$PATH\")",
+      "Bash(./gradlew assembleDebug)",
+      "Bash(\"C:/Program Files/Java/latest/bin/java\" -version)",
+      "Read(//c/Program Files/Android/**)",
+      "Read(//c/Users/14225/AppData/Local/**)",
+      "Bash(\"C:/Program Files/Android/Android Studio/jbr/bin/java\" -version)",
+      "Bash(export JAVA_HOME=\"C:/Program Files/Android/Android Studio/jbr\")",
+      "Bash(cmd *)"
     ]
   }
 }
