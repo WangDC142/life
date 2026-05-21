@@ -5,6 +5,10 @@ from memory_quality import active_profile_texts, profile_entries
 from memory_search import conversation_text, semantic_search
 from social import fetch_topic_detail, get_social_items
 
+RECENT_CHAT_TURNS = 8
+PROACTIVE_RECENT_TURNS = 5
+RELATED_MEMORY_LIMIT = 6
+
 def _atmosphere_text(eng):
     """生成氛围描述——只输出中文短句，不输出数字"""
     parts = []
@@ -45,13 +49,19 @@ def build_proactive_context(ctx, event_desc, ai_prompt, limit=5):
         ctx.engine.task_context_text(),
     ])
     summaries = ctx.memory.get("summaries", [])
+    recent_turns = summaries[-PROACTIVE_RECENT_TURNS:]
+    older_summaries = summaries[:-PROACTIVE_RECENT_TURNS]
     daily = ctx.memory.get("daily_memories", [])
     self_entries = ctx.memory.get("self_memories", [])
-    relevant = semantic_search(query, summaries=summaries, daily=daily, self_entries=self_entries, top_n=limit)
-    if not relevant:
-        return "没有明显相关的最近对话。"
+    recent_text = _recent_conversation_text(recent_turns, limit=PROACTIVE_RECENT_TURNS)
+    relevant = semantic_search(query, summaries=older_summaries, daily=daily, self_entries=self_entries, top_n=limit)
 
     lines = []
+    if recent_text:
+        lines.append("【刚刚的连续对话】")
+        lines.append(recent_text)
+    if relevant:
+        lines.append("【相关记忆】")
     for item in relevant[:limit]:
         text = item.get("text", "")
         if text:
@@ -74,8 +84,10 @@ def build_system_prompt(ctx, user_query=None, image_description=None):
     _, game_hour, _, time_str = get_game_time()
     tod = time_of_day(game_hour)
 
-    # 语义检索：有用户消息时三库搜索，否则回退最近 10 条摘要
+    # 最近连续对话固定进入 prompt，语义检索只补充更早的相关记忆。
     summaries = ctx.memory.get("summaries", [])
+    recent_summaries = summaries[-RECENT_CHAT_TURNS:]
+    older_summaries = summaries[:-RECENT_CHAT_TURNS]
     relationship_entries = active_profile_texts(ctx.memory, "relationship_progress", limit=8)
     emotional_entries = active_profile_texts(ctx.memory, "emotional_event", limit=8)
     pending_entries = [
@@ -90,22 +102,19 @@ def build_system_prompt(ctx, user_query=None, image_description=None):
     ) if pending_entries else "（没有待确认的信息）"
     daily = ctx.memory.get("daily_memories", [])
     self_entries = ctx.memory.get("self_memories", [])
-    if user_query and (summaries or daily or self_entries):
-        relevant = semantic_search(user_query, summaries=summaries, daily=daily, self_entries=self_entries, top_n=10)
-        if relevant:
-            summaries_text = "\n".join(r["text"] for r in relevant)
-        else:
-            summaries_text = _recent_conversation_text(summaries)
+    recent_chat_text = _recent_conversation_text(recent_summaries, limit=RECENT_CHAT_TURNS)
+    if user_query and (older_summaries or daily or self_entries):
+        relevant = semantic_search(user_query, summaries=older_summaries, daily=daily, self_entries=self_entries, top_n=RELATED_MEMORY_LIMIT)
+        related_memory_text = "\n".join(r["text"] for r in relevant) if relevant else "（没有检索到额外相关记忆）"
     else:
-        summaries_text = _recent_conversation_text(summaries)
+        related_memory_text = "（没有额外相关记忆）"
 
     # 自我记忆（最近的生活片段，不参与语义检索时直接取最近 5 条）
     recent_self = self_entries[-5:]
     self_text = "\n".join(e["text"] for e in recent_self) if recent_self else "（今天还没有特别的事）"
     facts = active_profile_texts(ctx.memory, "user_fact", limit=20) or ctx.memory.get("user_facts", [])
     facts_text = "\n".join(f"- {f}" for f in facts[-20:]) if facts else "（你还不太了解将臣大人的事）"
-    daily = ctx.memory.get("daily_memories", [])
-    daily_text = "\n".join(d["text"] for d in daily[-10:]) if daily else "（还没有过去的日记）"
+    daily_text = daily[-1]["text"] if (daily and not user_query) else "（长期记忆按相关性检索，不常驻展开）"
 
     # 热搜/话题内容（按需加载详情）
     social_items = get_social_items(2)
@@ -172,8 +181,12 @@ def build_system_prompt(ctx, user_query=None, image_description=None):
 {goals_text}
 【自己今天的生活】:
 {self_text}
-【最近的事】: {summaries_text}
-【过往的日子】: {daily_text}
+【刚刚的连续对话】
+{recent_chat_text if recent_chat_text else "（刚刚还没有连续对话）"}
+【相关记忆】
+{related_memory_text}
+【过往的日子】
+{daily_text}
 【刚才刷到的热搜和话题】:
 {social_text}
 {image_section}【此刻】: {get_game_time()[0]} {tod} {time_str} · {_atmosphere_text(ctx.engine)} · 距上次对话：{gap_text}

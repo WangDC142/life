@@ -9,7 +9,7 @@ from ai_client import call_ai, describe_media
 from life_engine import MOOD_DYNAMICS, get_game_time, time_of_day
 from memory_store import (
     _is_duplicate,
-    compress_memories,
+    generate_daily_memory,
     handle_goal_update,
     handle_memory_updates,
     save_data,
@@ -92,6 +92,15 @@ def register_routes(app, ctx):
 
         game_day, game_hour, _, time_str = get_game_time()
         pending = ctx.memory.get("pending_messages", [])
+        history = [
+            {
+                "ts": item.get("ts", ""),
+                "user": item.get("user", ""),
+                "assistant": item.get("assistant", ""),
+            }
+            for item in ctx.memory.get("summaries", [])[-50:]
+            if isinstance(item, dict) and ("user" in item or "assistant" in item)
+        ]
 
         return jsonify({
             "stats": stats_dict(),
@@ -100,6 +109,7 @@ def register_routes(app, ctx):
             "game_time": time_str,
             "game_day": game_day,
             "time_desc": time_of_day(game_hour),
+            "history": history,
             "pending_messages": pending
         })
 
@@ -107,12 +117,16 @@ def register_routes(app, ctx):
     def poll():
         """前端轮询：生活引擎tick + 主动消息检查"""
 
-        # 记忆压缩检查（每 30 次轮询触发一次，约 2.5 分钟）
-        if random.random() < 0.03:
-            compress_memories(ctx)
-
         # 每天深夜写日记（21点后，每天一次，用 _pending_events 中的事件）
         game_day, game_hour, _, time_str = get_game_time()
+        if ctx.ai_lock.acquire(blocking=False):
+            try:
+                generate_daily_memory(ctx)
+            except Exception:
+                pass
+            finally:
+                ctx.ai_lock.release()
+
         if game_hour >= 21 and ctx.last_diary_date != game_day and ctx.ai_lock.acquire(blocking=False):
             try:
                 write_diary(ctx)

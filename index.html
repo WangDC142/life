@@ -557,6 +557,7 @@ let currentDateStr = '';
 let isPolling = false;
 let lastMessageTime = null;
 let lastMessageDay = null;
+let isRestoringHistory = false;
 
 // ========== localStorage ==========
 const STORAGE_KEY = 'yoshino_chat_history';
@@ -610,6 +611,41 @@ function clearHistory() {
 }
 
 // ========== 工具函数 ==========
+function timeFromIso(ts) {
+    if (!ts || typeof ts !== 'string') return '';
+    const m = ts.match(/T(\d{2}:\d{2})/);
+    return m ? m[1] : '';
+}
+
+function dayFromIso(ts, fallbackDay) {
+    if (!ts || typeof ts !== 'string') return fallbackDay || currentDateStr || '';
+    const m = ts.match(/^\d{4}-(\d{2})-(\d{2})T/);
+    if (!m) return fallbackDay || currentDateStr || '';
+    return `${Number(m[1])}月${Number(m[2])}日`;
+}
+
+function renderServerHistory(history, fallbackDay) {
+    if (!Array.isArray(history) || history.length === 0) return false;
+    isRestoringHistory = true;
+    try {
+        history.forEach(turn => {
+            if (!turn || typeof turn !== 'object') return;
+            const ts = timeFromIso(turn.ts);
+            const day = dayFromIso(turn.ts, fallbackDay);
+            if (turn.user && String(turn.user).trim()) {
+                addBubble(String(turn.user).trim(), 'me', ts, day);
+            }
+            if (turn.assistant && String(turn.assistant).trim()) {
+                addBubble(String(turn.assistant).trim(), 'other', ts, day);
+            }
+        });
+    } finally {
+        isRestoringHistory = false;
+    }
+    saveMessages();
+    return true;
+}
+
 function showToast(msg) {
     toastEl.textContent = msg;
     toastEl.classList.add('show');
@@ -784,7 +820,7 @@ function addBubble(text, side, timestamp, dateStr, mediaBase64, mediaType) {
 
     chatArea.appendChild(row);
     scrollToBottom();
-    saveMessages();
+    if (!isRestoringHistory) saveMessages();
 }
 
 // ========== 顶栏状态切换 ==========
@@ -980,7 +1016,8 @@ async function init() {
             updateGameTime(data.game_time, data.game_day);
             addTimeDivider(`${data.game_day} · ${data.time_desc} ${data.game_time}`);
         }
-        if (saved.length === 0) {
+        const restoredFromServer = saved.length === 0 && renderServerHistory(data.history, data.game_day);
+        if (saved.length === 0 && !restoredFromServer) {
             addBubble('将臣大人，您终于来看我了...', 'other', null, data.game_day || 1);
         } else {
             updateStats(data);

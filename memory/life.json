@@ -15,6 +15,10 @@
         {
             "text": "05月20日：将臣大人，今天也忍不住练习时想起来了呢。转身的动作终于稳了一点，要是你在的话，大概又会笑着说“芳乃很努力”吧。下午香油钱比平时重了一点，是来神社的人变多了吗？护身符还没找到，明天再去院子里仔细看看好了。手机的问题也一直没弄明白……该睡了，明",
             "ts": "2026-05-20T21:00:33"
+        },
+        {
+            "text": "05月21日：久违的晴天，空气里还有雨水的味道",
+            "ts": "2026-05-21T23:18:43"
         }
     ],
     "_pending_events": [
@@ -37,17 +41,37 @@
         {
             "text": "05月21日 下午：下午课程和社团时想起将臣大人",
             "ts": "2026-05-21T14:36:37"
+        },
+        {
+            "text": "05月21日 下午：放学路上看到一家新开的店",
+            "ts": "2026-05-21T16:03:13"
+        },
+        {
+            "text": "05月21日 傍晚：香油钱箱比平时重了一点",
+            "ts": "2026-05-21T17:03:19"
+        },
+        {
+            "text": "05月21日 晚上：吃晚饭时想起将臣大人",
+            "ts": "2026-05-21T19:37:48"
+        },
+        {
+            "text": "05月21日 晚上：作业卡住了一小会儿",
+            "ts": "2026-05-21T20:21:19"
+        },
+        {
+            "text": "05月21日 晚上：复习时想起要监督将臣大人早睡",
+            "ts": "2026-05-21T20:58:36"
         }
     ],
     "life_state": {
-        "life_state_date": "05月21日",
+        "life_state_date": "05月22日",
         "schema_version": 2,
         "daily_plan": {
-            "date": "05月21日",
+            "date": "05月22日",
             "arc": {
-                "theme": "雨声里的安静日常",
-                "tone": "内省、柔软，稍微有点想念",
-                "main_goal": "在雨天也把神社和学习照顾好"
+                "theme": "上学与神社之间的普通一天",
+                "tone": "平稳、认真，带着一点期待",
+                "main_goal": "上课、回神社帮忙，并继续练习神乐舞"
             },
             "tasks": [
                 {
@@ -69,7 +93,7 @@
                         ]
                     ],
                     "status": "active",
-                    "completion": 0.049,
+                    "completion": 0.066,
                     "changed_by": "",
                     "change_reason": ""
                 },
@@ -104,7 +128,7 @@
                     "category": "shrine",
                     "interruptible": true,
                     "private_thoughts": [
-                        "雨声让神社显得很安静。",
+                        "今天的空气还算清爽。",
                         "上学前要先把神社照看好。"
                     ],
                     "event_pool": [
@@ -173,8 +197,8 @@
                             0.85
                         ]
                     ],
-                    "status": "active",
-                    "completion": 0.721,
+                    "status": "planned",
+                    "completion": 0.0,
                     "changed_by": "",
                     "change_reason": ""
                 },
@@ -219,8 +243,8 @@
                             0.5
                         ]
                     ],
-                    "status": "active",
-                    "completion": 0.975,
+                    "status": "planned",
+                    "completion": 0.0,
                     "changed_by": "",
                     "change_reason": ""
                 },
@@ -416,65 +440,32 @@
                     "change_reason": ""
                 }
             ],
-            "generated_at": "2026-05-21T00:12:12"
+            "generated_at": "2026-05-22T00:09:15"
         },
         "current_task": {
-            "id": "school_afternoon",
-            "title": "下午课程和社团",
-            "start": "13:00",
-            "end": "15:40",
-            "progress": 0.975,
+            "id": "sleep",
+            "title": "就寝中",
+            "start": "00:00",
+            "end": "05:50",
+            "progress": 0.066,
             "interruptible": false,
-            "private_thought": "下午容易犯困，但还是要认真听。",
-            "category": "school",
-            "last_interrupted_at": "2026-05-21T15:35:51",
+            "private_thought": "还在睡梦里。",
+            "category": "rest",
+            "last_interrupted_at": "",
             "status": "active",
-            "completion": 0.975,
+            "completion": 0.066,
             "changed_by": "",
             "change_reason": ""
         },
-        "triggered_task_events": {
-            "05月21日": {
-                "sleep": [],
-                "school_morning": [
-                    "school_morning:0"
-                ],
-                "school_afternoon": [
-                    "school_afternoon:0"
-                ]
-            }
-        },
-        "last_interruption": {
-            "task_id": "school_afternoon",
-            "task_title": "下午课程和社团",
-            "interruptible": false,
-            "ts": "2026-05-21T15:35:51"
-        },
-        "interruption_state": {
-            "task_id": "school_afternoon",
-            "task_title": "下午课程和社团",
-            "started_at": "2026-05-21T15:20:11",
-            "last_message_at": "2026-05-21T15:35:51",
-            "message_count": 9,
-            "interrupted_minutes": 15,
-            "impact": "distracted",
-            "note": "聊天影响到了不可轻易调整的任务，只作为分心记录。",
-            "last_request_text": "我只是想见你了芳乃\n我们一定会再见的"
-        },
+        "triggered_task_events": {},
+        "last_interruption": null,
+        "interruption_state": {},
         "plan_changes": []
     },
     "world_state": {
-        "weather": "小雨",
-        "weather_changed_at": 1779328057.8364294,
+        "weather": "晴",
+        "weather_changed_at": 1779376723.0594525,
         "weather_history": [
-            {
-                "date": "05月19日",
-                "weather": "小雨"
-            },
-            {
-                "date": "05月19日",
-                "weather": "小雨"
-            },
             {
                 "date": "05月20日",
                 "weather": "小雨"
@@ -494,17 +485,25 @@
             {
                 "date": "05月21日",
                 "weather": "小雨"
+            },
+            {
+                "date": "05月21日",
+                "weather": "小雨"
+            },
+            {
+                "date": "05月21日",
+                "weather": "晴"
             }
         ],
         "atmosphere": {
-            "humidity": 0.816,
-            "brightness": 0.233,
-            "quietness": 0.63,
-            "outdoor_energy": 0.363,
-            "comfort": 0.688
+            "humidity": 0.845,
+            "brightness": 0.227,
+            "quietness": 0.652,
+            "outdoor_energy": 0.273,
+            "comfort": 0.523
         }
     },
-    "last_diary_date": "05月20日",
-    "last_event_time": 1779345397.437662,
-    "last_interaction": "2026-05-21 15:36"
+    "last_diary_date": "05月21日",
+    "last_event_time": 1779376723.0594525,
+    "last_interaction": "2026-05-21 23:20"
 }

@@ -1,7 +1,7 @@
 import json
 import os
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from ai_client import call_ai
 from config import (
@@ -16,6 +16,9 @@ from config import (
 from life_engine import WeatherEngine, WorldState, get_game_time, time_of_day
 from memory_search import conversation_text
 from memory_quality import active_profile_texts, make_memory_entry, upsert_memory_entry
+
+SUMMARY_LIMIT = 150
+DAILY_MEMORY_LIMIT = 30
 
 
 def _memory_path(filename):
@@ -130,8 +133,8 @@ def _merge_goals(current, incoming):
 def _merge_legacy_memory(memory):
     legacy = _load_legacy_memory()
     memory["stats"] = legacy.get("stats", memory.get("stats", {"stress": 50, "energy": 60}))
-    memory["summaries"] = _merge_unique_text_entries(memory.get("summaries", []), legacy.get("summaries", []))[-100:]
-    memory["daily_memories"] = _merge_daily_memories(memory.get("daily_memories", []), legacy.get("daily_memories", []))[-30:]
+    memory["summaries"] = _merge_unique_text_entries(memory.get("summaries", []), legacy.get("summaries", []))[-SUMMARY_LIMIT:]
+    memory["daily_memories"] = _merge_daily_memories(memory.get("daily_memories", []), legacy.get("daily_memories", []))[-DAILY_MEMORY_LIMIT:]
     memory["self_memories"] = _merge_unique_text_entries(memory.get("self_memories", []), legacy.get("self_memories", []))[-90:]
     memory["_pending_events"] = _merge_unique_text_entries(memory.get("_pending_events", []), legacy.get("_pending_events", []))
     memory["inner_goals"] = _merge_goals(memory.get("inner_goals", []), legacy.get("inner_goals", []))[-5:]
@@ -197,8 +200,8 @@ def _write_split_memory(memory):
         "inner_goals": memory.get("inner_goals", [])[-5:],
     }
     conversation = {
-        "summaries": memory.get("summaries", [])[-100:],
-        "daily_memories": memory.get("daily_memories", [])[-30:],
+        "summaries": memory.get("summaries", [])[-SUMMARY_LIMIT:],
+        "daily_memories": memory.get("daily_memories", [])[-DAILY_MEMORY_LIMIT:],
     }
     life = {
         "self_memories": memory.get("self_memories", [])[-90:],
@@ -241,6 +244,9 @@ def load_data(engine):
             for s in summaries
         ]
         needs_save = True
+    if len(memory.get("summaries", [])) > SUMMARY_LIMIT:
+        memory["summaries"] = memory["summaries"][-SUMMARY_LIMIT:]
+        needs_save = True
 
     if memory.get("user_facts") and not memory.get("profile_memories"):
         for fact in memory.get("user_facts", []):
@@ -257,7 +263,7 @@ def load_data(engine):
     # 修复后立即写回磁盘，防止文件与内存不一致
     if needs_save:
         cleaned = []
-        for s in memory["summaries"][-100:]:
+        for s in memory["summaries"][-SUMMARY_LIMIT:]:
             if isinstance(s, str):
                 cleaned.append({"text": s, "ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S")})
             else:
@@ -265,7 +271,7 @@ def load_data(engine):
         data = {
             "stats": memory.get("stats", {"stress": 50, "energy": 60}),
             "summaries": cleaned,
-            "daily_memories": memory["daily_memories"][-30:],
+            "daily_memories": memory["daily_memories"][-DAILY_MEMORY_LIMIT:],
             "user_facts": memory["user_facts"][-20:],
             "profile_memories": memory.get("profile_memories", [])[-120:],
             "inner_goals": memory["inner_goals"][-5:],
@@ -309,7 +315,7 @@ def load_data(engine):
 def save_data(ctx, stats, summaries):
     # 防御：强制所有 summary 为对象格式，防止字符串混入导致格式回退
     cleaned = []
-    for s in summaries[-100:]:
+    for s in summaries[-SUMMARY_LIMIT:]:
         if isinstance(s, str):
             cleaned.append({"text": s, "ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S")})
         else:
@@ -317,7 +323,7 @@ def save_data(ctx, stats, summaries):
     data = {
         "stats": stats,
         "summaries": cleaned,
-        "daily_memories": ctx.memory.get("daily_memories", [])[-30:],
+        "daily_memories": ctx.memory.get("daily_memories", [])[-DAILY_MEMORY_LIMIT:],
         "user_facts": ctx.memory.get("user_facts", [])[-20:],
         "profile_memories": ctx.memory.get("profile_memories", [])[-120:],
         "inner_goals": ctx.memory.get("inner_goals", [])[-5:],
@@ -343,18 +349,34 @@ def save_memory(ctx, user_text, assistant_text):
         "user": (user_text or "").strip(),
         "assistant": (assistant_text or "").strip(),
     })
+    ctx.memory["summaries"] = ctx.memory["summaries"][-SUMMARY_LIMIT:]
 
 
 def _summary_day_key(entry):
     if isinstance(entry, dict) and entry.get("ts"):
         try:
             t = datetime.strptime(entry["ts"], "%Y-%m-%dT%H:%M:%S")
-            return f"{t.month:02d}月{t.day:02d}日"
+            return _day_label(t)
         except ValueError:
             pass
     text = conversation_text(entry)
-    m = re.match(r'(\d+月\d+日)', text)
+    m = re.match(r'(\d{1,2}月\d{1,2}日)', text)
     return m.group(1) if m else ""
+
+
+def _day_label(dt):
+    return dt.strftime("%m月%d日")
+
+
+def _summary_texts_for_day(summaries, day_key):
+    texts = []
+    for entry in summaries:
+        if _summary_day_key(entry) != day_key:
+            continue
+        text = conversation_text(entry)
+        if text:
+            texts.append(text)
+    return texts
 
 def add_user_fact(ctx, fact):
     """追加用户信息，简单去重（关键词交集 > 1 视为重复）"""
@@ -529,70 +551,45 @@ def handle_goal_update(ctx, goal_update):
         goals = [g for g in goals if g.get("goal", "") != target]
     ctx.memory["inner_goals"] = goals[-5:]
 
-def compress_memories(ctx):
-    """当 summaries 超过 20 条，将最早那天的条目压缩为一条 daily_memory"""
+def generate_daily_memory(ctx, target_date=None):
+    """Generate a daily relationship memory for yesterday without deleting raw turns."""
+    target_date = target_date or (datetime.now() - timedelta(days=1))
+    target_day = _day_label(target_date)
     summaries = ctx.memory.get("summaries", [])
-    if len(summaries) <= 20:
-        return
+    items = _summary_texts_for_day(summaries, target_day)
+    if not items:
+        return False
 
-    # 按日期分组，兼容原始对话 turn、旧 {text, ts} 和纯字符串
-    day_groups = {}
-    for s in summaries:
-        day_key = _summary_day_key(s)
-        text = conversation_text(s)
-        if day_key and text:
-            day_groups.setdefault(day_key, []).append((s, text))
-
-    if not day_groups:
-        return
-
-    oldest_day = min(day_groups.keys(), key=lambda d: tuple(map(int, re.findall(r'\d+', d))))
-    protected_entries = {id(s) for s in summaries[-10:]}
-    to_compress = [(s, text) for s, text in day_groups[oldest_day] if id(s) not in protected_entries]
-    if not to_compress:
-        return
-    compress_entries = {id(s) for s, _ in to_compress}
     daily = ctx.memory.get("daily_memories", [])
+    if any(d.get("day") == target_day for d in daily):
+        return False
 
-    # 如果这一天已有 daily_memory，把旧文本也加进来一起重新压缩
-    existing_text = ""
-    for d in daily:
-        if d.get("day") == oldest_day:
-            existing_text = d["text"]
-            daily.remove(d)
-            break
-
-    items = "\n".join(text for _, text in to_compress)
-    if existing_text:
-        items = existing_text + "\n" + items
-
+    source_text = "\n".join(items)
     compress_prompt = (
-        "将以下同一天的多轮原始对话整理成一条每日关系记忆索引，120-220字，从芳乃视角写。\n"
-        "要求：保留3-5个具体锚点，包括聊了什么具体话题、将臣大人说过或答应过什么、芳乃当时的反应、是否有误会/约定/夸奖/计划变更、后续可回访点。\n"
+        f"将以下 {target_day} 的原始对话整理成一条每日关系记忆索引，300-600字，从芳乃视角写。\n"
+        "要求：尽量保留具体锚点，包括聊了什么具体话题、将臣大人原话的含义、芳乃当时的反应、是否有误会/约定/夸奖/计划变更、后续可回访点。\n"
+        "可以用分号串联多个具体事件；不要写成笼统抒情日记。\n"
         "不要写空泛词：小糗事、很温暖、聊了很多、有些事情、很开心的一天、发生了不少事。\n"
         "如果提到糗事、约定、误会、夸奖、计划改变，必须写清楚具体是什么。\n"
-        "只输出总结文本，不要加D前缀，不要加引号：\n" + items
+        "只输出总结文本，不要加D前缀，不要加引号：\n" + source_text
     )
 
     msgs = [
-        {"role": "system", "content": "你是朝武芳乃，正在整理和将臣大人的每日关系记忆。优先清晰、具体、可检索，不要写成泛泛的抒情日记。只输出一段完整总结。"},
+        {"role": "system", "content": "你是朝武芳乃，正在整理和将臣大人的每日关系记忆索引。优先具体、清晰、可检索，保留以后对话能回访的细节。只输出一段完整总结。"},
         {"role": "user", "content": compress_prompt}
     ]
 
     try:
-        result = call_ai(msgs, expect_json=False, enable_thinking=False, endpoint="compress")
+        result = call_ai(msgs, expect_json=False, enable_thinking=False)
         if result and isinstance(result, str) and result.strip():
-            text = result.strip()[:80]
-            daily.append({"day": oldest_day, "text": f"{oldest_day}：{text}"})
-            ctx.memory["daily_memories"] = daily[-30:]
-            # 从 summaries 中移除已压缩的条目
-            ctx.memory["summaries"] = [
-                s for s in summaries
-                if id(s) not in compress_entries
-            ]
+            text = result.strip()[:900]
+            daily.append({"day": target_day, "text": f"{target_day}：{text}"})
+            ctx.memory["daily_memories"] = daily[-DAILY_MEMORY_LIMIT:]
             save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["summaries"])
+            return True
     except Exception:
-        pass  # 压缩失败不阻塞，下次 poll 重试
+        pass
+    return False
 
 def _is_duplicate(entry_text, pending_events, hours=24):
     """检查事件是否重复：同文本 || 同关键词且24h内"""
@@ -645,7 +642,7 @@ def write_diary(ctx):
         {"role": "user", "content": prompt}
     ]
 
-    result = call_ai(msgs, expect_json=False, enable_thinking=False, endpoint="diary")
+    result = call_ai(msgs, expect_json=False, enable_thinking=False)
     if result and isinstance(result, str) and result.strip():
         today = get_game_time()[0]
         diary_entry = f"{today}：{result.strip()[:120]}"
@@ -656,4 +653,3 @@ def write_diary(ctx):
         ctx.memory["self_memories"] = ctx.memory["self_memories"][-90:]  # 约三个月
         ctx.memory["_pending_events"] = []
         save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["summaries"])
-
