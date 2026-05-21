@@ -14,6 +14,7 @@ from config import (
     PERSONA_FILE,
 )
 from life_engine import WeatherEngine, WorldState, get_game_time, time_of_day
+from memory_search import conversation_text
 from memory_quality import active_profile_texts, make_memory_entry, upsert_memory_entry
 
 
@@ -67,6 +68,88 @@ def _split_storage_exists():
     )
 
 
+def _split_storage_mtime():
+    mtimes = [
+        os.path.getmtime(_memory_path(name))
+        for name in [
+            MEMORY_PROFILE_FILE,
+            MEMORY_CONVERSATION_FILE,
+            MEMORY_LIFE_FILE,
+            MEMORY_DELIVERY_FILE,
+        ]
+        if os.path.exists(_memory_path(name))
+    ]
+    return max(mtimes) if mtimes else 0
+
+
+def _legacy_memory_is_newer():
+    return os.path.exists(MEMORY_FILE) and os.path.getmtime(MEMORY_FILE) > _split_storage_mtime()
+
+
+def _merge_unique_text_entries(current, incoming):
+    seen = set()
+    merged = []
+    for item in list(current or []) + list(incoming or []):
+        text = conversation_text(item)
+        if not text or text in seen:
+            continue
+        seen.add(text)
+        merged.append(item if isinstance(item, dict) else {"text": text, "ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S")})
+    return merged
+
+
+def _merge_daily_memories(current, incoming):
+    merged = {}
+    ordered = []
+    for item in list(current or []) + list(incoming or []):
+        if not isinstance(item, dict):
+            continue
+        key = item.get("day") or item.get("text")
+        if not key:
+            continue
+        if key not in merged:
+            ordered.append(key)
+        merged[key] = item
+    return [merged[key] for key in ordered]
+
+
+def _merge_goals(current, incoming):
+    merged = []
+    seen = set()
+    for goal in list(current or []) + list(incoming or []):
+        if not isinstance(goal, dict):
+            continue
+        key = goal.get("goal")
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        merged.append(goal)
+    return merged
+
+
+def _merge_legacy_memory(memory):
+    legacy = _load_legacy_memory()
+    memory["stats"] = legacy.get("stats", memory.get("stats", {"stress": 50, "energy": 60}))
+    memory["summaries"] = _merge_unique_text_entries(memory.get("summaries", []), legacy.get("summaries", []))[-100:]
+    memory["daily_memories"] = _merge_daily_memories(memory.get("daily_memories", []), legacy.get("daily_memories", []))[-30:]
+    memory["self_memories"] = _merge_unique_text_entries(memory.get("self_memories", []), legacy.get("self_memories", []))[-90:]
+    memory["_pending_events"] = _merge_unique_text_entries(memory.get("_pending_events", []), legacy.get("_pending_events", []))
+    memory["inner_goals"] = _merge_goals(memory.get("inner_goals", []), legacy.get("inner_goals", []))[-5:]
+    memory["pending_messages"] = legacy.get("pending_messages", memory.get("pending_messages", []))
+    memory["last_interaction"] = legacy.get("last_interaction", memory.get("last_interaction", datetime.now().strftime("%Y-%m-%d %H:%M")))
+    if legacy.get("world_state"):
+        memory["world_state"] = legacy["world_state"]
+    if legacy.get("last_diary_date"):
+        memory["last_diary_date"] = legacy["last_diary_date"]
+    if legacy.get("last_event_time"):
+        memory["last_event_time"] = legacy["last_event_time"]
+    for fact in legacy.get("user_facts", []):
+        entry = make_memory_entry(fact, memory_type="user_fact", source="legacy", confidence=0.78, evidence=fact)
+        upsert_memory_entry(memory, entry)
+    memory["user_facts"] = active_profile_texts(memory, "user_fact", limit=20)
+    return memory
+
+
 def _load_split_memory():
     memory = _default_memory()
     profile = _read_json(_memory_path(MEMORY_PROFILE_FILE), {})
@@ -90,6 +173,8 @@ def _load_split_memory():
         "last_interaction": life.get("last_interaction", memory["last_interaction"]),
         "pending_messages": delivery.get("pending_messages", []),
     })
+    if _legacy_memory_is_newer():
+        memory = _merge_legacy_memory(memory)
     return memory
 
 
@@ -251,17 +336,25 @@ def save_data(ctx, stats, summaries):
     ctx.memory.update(data)
     _write_split_memory(ctx.memory)
 
-def save_memory(ctx, reply, memory_summary):
-    """用 AI 生成的摘要保存记忆（fallback 截断前40字）"""
-    date_str, game_hour, _, _ = get_game_time()
-    tod = time_of_day(game_hour)
-    summary = memory_summary if memory_summary and memory_summary.strip() else reply[:40]
-    entry_text = f"{date_str} {tod}：{summary}"
+def save_memory(ctx, user_text, assistant_text):
+    """Save one raw conversation turn for readable history and retrieval."""
     ctx.memory["summaries"].append({
-        "text": entry_text,
-        "ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+        "ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
+        "user": (user_text or "").strip(),
+        "assistant": (assistant_text or "").strip(),
     })
-    save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["summaries"])
+
+
+def _summary_day_key(entry):
+    if isinstance(entry, dict) and entry.get("ts"):
+        try:
+            t = datetime.strptime(entry["ts"], "%Y-%m-%dT%H:%M:%S")
+            return f"{t.month:02d}月{t.day:02d}日"
+        except ValueError:
+            pass
+    text = conversation_text(entry)
+    m = re.match(r'(\d+月\d+日)', text)
+    return m.group(1) if m else ""
 
 def add_user_fact(ctx, fact):
     """追加用户信息，简单去重（关键词交集 > 1 视为重复）"""
@@ -284,9 +377,72 @@ def _refresh_compat_user_facts(memory):
     memory["user_facts"] = active_profile_texts(memory, "user_fact", limit=20)
 
 
-def add_user_fact(ctx, fact):
+PROFILE_USER_FACT_MARKERS = [
+    "我喜欢", "我讨厌", "我不喜欢", "我习惯", "我是", "我在", "我有",
+    "我没有", "我的", "我会", "我要", "我想", "我希望", "我最近",
+    "喜欢", "讨厌", "不喜欢", "习惯", "经常", "一直", "以后", "下次", "工作", "北京",
+]
+
+PROFILE_RELATIONSHIP_MARKERS = [
+    "约定", "答应", "承诺", "等着我", "一起", "第一个", "以后",
+    "下次", "陪你", "依靠", "恋人", "喜欢你", "想你",
+]
+
+PROFILE_MEMORY_ALLOWED_TYPES = {"user_fact", "preference", "relationship_progress"}
+PROFILE_MEMORY_TYPE_WEIGHT = {
+    "user_fact": 0.9,
+    "preference": 1.0,
+    "relationship_progress": 1.1,
+}
+
+
+def _profile_chars(text):
+    chars = set(re.findall(r"[\u4e00-\u9fffA-Za-z0-9]", text or ""))
+    return chars - set("我你他她它的是了啊呢吧吗呀将臣大人芳乃这个那个一下")
+
+
+def _profile_grounded_in_user_text(text, evidence, user_text):
+    if not user_text or not user_text.strip():
+        return False
+    claim_chars = _profile_chars(f"{text}{evidence}")
+    user_chars = _profile_chars(user_text)
+    if not claim_chars or not user_chars:
+        return False
+    overlap = len(claim_chars & user_chars)
+    return overlap >= max(3, min(6, len(claim_chars) // 3))
+
+
+def _profile_has_marker(text, markers):
+    return any(marker in (text or "") for marker in markers)
+
+
+def _profile_update_is_significant(memory_type, text, evidence, user_text, confidence):
+    if memory_type not in PROFILE_MEMORY_ALLOWED_TYPES:
+        return False
+    if confidence is not None:
+        try:
+            if float(confidence) < 0.72:
+                return False
+        except (TypeError, ValueError):
+            return False
+    if len(text) < 6 or len(text) > 80:
+        return False
+    if not _profile_grounded_in_user_text(text, evidence, user_text):
+        return False
+
+    source = f"{user_text}\n{text}\n{evidence}"
+    if memory_type in ("user_fact", "preference"):
+        return _profile_has_marker(source, PROFILE_USER_FACT_MARKERS)
+    if memory_type == "relationship_progress":
+        return _profile_has_marker(source, PROFILE_RELATIONSHIP_MARKERS)
+    return False
+
+
+def add_user_fact(ctx, fact, user_text=""):
     """Add a legacy user_fact through the structured memory pipeline."""
     if not fact or not fact.strip():
+        return None
+    if not _profile_update_is_significant("user_fact", fact.strip(), fact.strip(), user_text, 0.78):
         return None
     entry = make_memory_entry(
         fact.strip(),
@@ -300,31 +456,48 @@ def add_user_fact(ctx, fact):
     return saved
 
 
-def handle_memory_updates(ctx, updates):
+def handle_memory_updates(ctx, updates, user_text="", assistant_text=""):
     """Apply structured memory updates returned by the model."""
     if not updates or not isinstance(updates, list):
         return []
 
-    saved_entries = []
-    for item in updates:
+    candidates = []
+    for index, item in enumerate(updates):
         if not isinstance(item, dict):
             continue
         text = (item.get("text") or item.get("content") or "").strip()
         if not text:
             continue
+        memory_type = item.get("type") or "user_fact"
+        evidence = (item.get("evidence") or "").strip()
+        confidence = item.get("confidence")
+        if not _profile_update_is_significant(memory_type, text, evidence, user_text, confidence):
+            continue
+        try:
+            conf_score = float(confidence) if confidence is not None else 0.75
+        except (TypeError, ValueError):
+            conf_score = 0.75
+        try:
+            importance = float(item.get("weight", item.get("importance", 0.6)))
+        except (TypeError, ValueError):
+            importance = 0.6
+        score = (conf_score * 0.55) + (importance * 0.35) + PROFILE_MEMORY_TYPE_WEIGHT.get(memory_type, 0.7)
+        candidates.append((score, -index, item, text, memory_type, evidence, confidence))
+
+    saved_entries = []
+    for _, _, item, text, memory_type, evidence, confidence in sorted(candidates, reverse=True)[:1]:
         entry = make_memory_entry(
             text,
-            memory_type=item.get("type") or "user_fact",
+            memory_type=memory_type,
             source="chat",
-            confidence=item.get("confidence"),
+            confidence=confidence,
             weight=item.get("weight", item.get("importance")),
-            evidence=item.get("evidence") or text,
+            evidence=evidence or text,
         )
         saved = upsert_memory_entry(ctx.memory, entry)
         if saved:
             saved_entries.append(saved)
 
-    _refresh_compat_user_facts(ctx.memory)
     return saved_entries
 
 def handle_goal_update(ctx, goal_update):
@@ -362,20 +535,23 @@ def compress_memories(ctx):
     if len(summaries) <= 20:
         return
 
-    # 按日期分组（summaries 现在是对象格式）
+    # 按日期分组，兼容原始对话 turn、旧 {text, ts} 和纯字符串
     day_groups = {}
     for s in summaries:
-        text = s["text"] if isinstance(s, dict) else s
-        m = re.match(r'(\d+月\d+日)', text)
-        if m:
-            day_key = m.group(1)
-            day_groups.setdefault(day_key, []).append(text)
+        day_key = _summary_day_key(s)
+        text = conversation_text(s)
+        if day_key and text:
+            day_groups.setdefault(day_key, []).append((s, text))
 
     if not day_groups:
         return
 
     oldest_day = min(day_groups.keys(), key=lambda d: tuple(map(int, re.findall(r'\d+', d))))
-    to_compress = day_groups[oldest_day]
+    protected_entries = {id(s) for s in summaries[-10:]}
+    to_compress = [(s, text) for s, text in day_groups[oldest_day] if id(s) not in protected_entries]
+    if not to_compress:
+        return
+    compress_entries = {id(s) for s, _ in to_compress}
     daily = ctx.memory.get("daily_memories", [])
 
     # 如果这一天已有 daily_memory，把旧文本也加进来一起重新压缩
@@ -386,17 +562,20 @@ def compress_memories(ctx):
             daily.remove(d)
             break
 
-    items = "\n".join(to_compress)
+    items = "\n".join(text for _, text in to_compress)
     if existing_text:
         items = existing_text + "\n" + items
 
     compress_prompt = (
-        "将以下同一天的多条对话摘要合并为一条日记式总结，40-120字，从芳乃视角，语气自然。"
+        "将以下同一天的多轮原始对话整理成一条每日关系记忆索引，120-220字，从芳乃视角写。\n"
+        "要求：保留3-5个具体锚点，包括聊了什么具体话题、将臣大人说过或答应过什么、芳乃当时的反应、是否有误会/约定/夸奖/计划变更、后续可回访点。\n"
+        "不要写空泛词：小糗事、很温暖、聊了很多、有些事情、很开心的一天、发生了不少事。\n"
+        "如果提到糗事、约定、误会、夸奖、计划改变，必须写清楚具体是什么。\n"
         "只输出总结文本，不要加D前缀，不要加引号：\n" + items
     )
 
     msgs = [
-        {"role": "system", "content": "你是朝武芳乃，正在写日记。把同一天的事总结成一句完整的话，40-60字。只输出这句话。"},
+        {"role": "system", "content": "你是朝武芳乃，正在整理和将臣大人的每日关系记忆。优先清晰、具体、可检索，不要写成泛泛的抒情日记。只输出一段完整总结。"},
         {"role": "user", "content": compress_prompt}
     ]
 
@@ -409,7 +588,7 @@ def compress_memories(ctx):
             # 从 summaries 中移除已压缩的条目
             ctx.memory["summaries"] = [
                 s for s in summaries
-                if (s["text"] if isinstance(s, dict) else s) not in to_compress
+                if id(s) not in compress_entries
             ]
             save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["summaries"])
     except Exception:

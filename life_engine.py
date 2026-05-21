@@ -608,6 +608,10 @@ class YoshinoEngine:
         emotional_note = plan_update.get("emotional_note") or ""
         replacement = plan_update.get("replacement_title") or plan_update.get("replacement") or ""
 
+        target_id, update_type, replacement, reason = self._normalize_plan_update(
+            target_id, update_type, replacement, reason, request_text, reply_text
+        )
+
         if update_type == "note_preference":
             return self._add_plan_change("user_request", update_type, target_id, True, reason, request_text, emotional_note, reply_text)
         if not accepted:
@@ -656,6 +660,41 @@ class YoshinoEngine:
         change = self._add_plan_change("user_request", update_type, target_id, True, effect, request_text, emotional_note, reply_text)
         self._select_current_task()
         return change
+
+    def _normalize_plan_update(self, target_id, update_type, replacement, reason, request_text="", reply_text=""):
+        task = self._find_task(target_id)
+        explicit_task = self._task_mentioned_in_request(request_text)
+        if explicit_task and (not task or not self._can_change_task(task, update_type)):
+            target_id = explicit_task.get("id")
+            task = explicit_task
+
+        reply_text = reply_text or ""
+        if (
+            update_type == "replace_task"
+            and task
+            and task.get("id") == "practice"
+            and any(word in reply_text for word in ["不能落下", "稍微", "一会儿", "就回去", "也不能"])
+        ):
+            update_type = "shorten_task"
+            if not replacement and "绣球花" in f"{request_text} {reply_text}":
+                replacement = "去看绣球花"
+            reason = f"将臣大人希望先做{replacement or '别的事'}，所以把{task.get('title')}压缩一点"
+
+        return target_id, update_type, replacement, reason
+
+    def _task_mentioned_in_request(self, text):
+        text = text or ""
+        keyword_map = [
+            ("practice", ["练神乐舞", "神乐舞", "练舞"]),
+            ("study", ["作业", "学习", "复习", "功课"]),
+            ("night_private", ["小说", "恋爱小说"]),
+            ("shrine_duty", ["神社事务", "护身符", "香油钱"]),
+            ("dinner", ["晚饭", "吃饭"]),
+        ]
+        for task_id, keywords in keyword_map:
+            if any(keyword in text for keyword in keywords):
+                return self._find_task(task_id)
+        return None
 
     def _find_task(self, task_id):
         if not self.daily_plan:

@@ -8,8 +8,28 @@ def _extract_keywords(text):
     return set(re.findall(r'[一-鿿]{2,}|[a-zA-Z]{3,}', text))
 
 
+def conversation_text(entry):
+    """Return searchable/readable text for legacy summaries or raw chat turns."""
+    if isinstance(entry, str):
+        return entry
+    if not isinstance(entry, dict):
+        return ""
+    if "user" in entry or "assistant" in entry:
+        parts = []
+        user = (entry.get("user") or "").strip()
+        assistant = (entry.get("assistant") or "").strip()
+        if user:
+            parts.append(f"将臣大人：{user}")
+        if assistant:
+            parts.append(f"芳乃：{assistant}")
+        return "\n".join(parts)
+    return entry.get("text", "")
+
+
 def _parse_time_decay(entry, now):
     """解析条目的天数，返回衰减系数 """
+    if isinstance(entry, str):
+        return 0.5
     ts_str = entry.get("ts", "")
     if ts_str:
         try:
@@ -35,7 +55,11 @@ def _tfidf_search(query, entries, top_n=10):
     if not entries or not query.strip():
         return []
     try:
-        texts = [e["text"] for e in entries]
+        normalized = [(e, conversation_text(e)) for e in entries]
+        normalized = [(e, text) for e, text in normalized if text.strip()]
+        if not normalized:
+            return []
+        texts = [text for _, text in normalized]
         vec = TfidfVectorizer(analyzer='char_wb', ngram_range=(2, 3), max_features=2000)
         tfidf_matrix = vec.fit_transform(texts)
         query_vec = vec.transform([query])
@@ -46,13 +70,13 @@ def _tfidf_search(query, entries, top_n=10):
         query_keywords = _extract_keywords(query)
         now = datetime.now()
         results = []
-        for i, e in enumerate(entries):
+        for i, (e, text) in enumerate(normalized):
             score = sims[i]
-            entry_keywords = _extract_keywords(e["text"])
+            entry_keywords = _extract_keywords(text)
             if len(query_keywords & entry_keywords) >= 2:
                 score += 0.15
             score *= _parse_time_decay(e, now)
-            results.append((score, e["text"]))
+            results.append((score, text))
         results.sort(key=lambda x: x[0], reverse=True)
         return [{"text": t, "score": s} for s, t in results[:top_n] if s > 0.05]
     except Exception:

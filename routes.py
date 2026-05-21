@@ -9,7 +9,6 @@ from ai_client import _log_chat, call_ai, describe_media
 from life_engine import MOOD_DYNAMICS, get_game_time, time_of_day
 from memory_store import (
     _is_duplicate,
-    add_user_fact,
     compress_memories,
     handle_goal_update,
     handle_memory_updates,
@@ -17,7 +16,7 @@ from memory_store import (
     save_memory,
     write_diary,
 )
-from prompt_builder import build_system_prompt
+from prompt_builder import build_proactive_context, build_system_prompt
 
 
 def register_routes(app, ctx):
@@ -70,9 +69,8 @@ def register_routes(app, ctx):
         ctx.memory["pending_messages"] = []
 
         # 保存记忆
-        save_memory(ctx, reply, res.get("memory_summary", ""))
-        add_user_fact(ctx, res.get("user_fact", ""))
-        handle_memory_updates(ctx, res.get("memory_updates", []))
+        save_memory(ctx, user_msg, reply)
+        handle_memory_updates(ctx, res.get("memory_updates", []), user_msg, reply)
         handle_goal_update(ctx, res.get("goal_update", ""))
         save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["summaries"])
 
@@ -195,6 +193,7 @@ def register_routes(app, ctx):
             # 芳乃决定主动发消息了
             ctx.engine.last_proactive = time.time()
             ctx.messages[0] = {"role": "system", "content": build_system_prompt(ctx)}
+            proactive_context = build_proactive_context(ctx, event_desc, ai_prompt)
 
             active_prompt = (
                 f"【重要】现在你想主动找将臣大人说话。\n"
@@ -202,8 +201,11 @@ def register_routes(app, ctx):
                 f"原因：{event_desc}\n"
                 f"{ai_prompt}\n"
                 f"{ctx.engine.task_context_text()}\n"
+                f"【与这次主动话题相关的最近记忆】\n{proactive_context}\n"
                 f"你现在的心情是{ctx.engine.mood}。\n"
                 f"注意：你是主动发起聊天的人。请根据此刻的时段自然地开场（不要晚上说中午好之类）。直接输出JSON，message_to_user 是你主动说的话。\n"
+                f"如果相关记忆显示这个话题刚聊过，就不要当成第一次提起；请写成延续、补充或又想起，例如“刚才说到……我后来又看了一眼”。如果没有相关记忆，就自然开启新话题。\n"
+                f"主动开场只围绕一个主话题说，不要一次塞进三四件事；可以害羞，但不要自我否定、不要说“请忘掉/当作没听到/真是不知廉耻”。如果是因为想念或想分享生活而开口，要带一点恋人间的期待，比如想让他知道、想听他怎么说、想把此刻留给他。\n"
                 f"要求: 必须以JSON格式回复，包含 persona 要求的全部字段；没有计划变更时 plan_update={{\"type\":\"none\",\"accepted\":false}}。"
             )
 
@@ -229,9 +231,8 @@ def register_routes(app, ctx):
             ctx.engine.loneliness = max(5, ctx.engine.loneliness - 20)
             ctx.engine.last_contact = time.time()
 
-            save_memory(ctx, reply, res.get("memory_summary", ""))
-            add_user_fact(ctx, res.get("user_fact", ""))
-            handle_memory_updates(ctx, res.get("memory_updates", []))
+            save_memory(ctx, "", reply)
+            handle_memory_updates(ctx, res.get("memory_updates", []), "", reply)
             handle_goal_update(ctx, res.get("goal_update", ""))
 
             # 持久化待投递消息（防止前端丢失）
