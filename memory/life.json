@@ -33,6 +33,10 @@
         {
             "text": "05月21日 上午：课间听到同学讨论没听过的话题",
             "ts": "2026-05-21T10:00:02"
+        },
+        {
+            "text": "05月21日 下午：下午课程和社团时想起将臣大人",
+            "ts": "2026-05-21T14:36:37"
         }
     ],
     "life_state": {
@@ -170,7 +174,7 @@
                         ]
                     ],
                     "status": "active",
-                    "completion": 0.567,
+                    "completion": 0.721,
                     "changed_by": "",
                     "change_reason": ""
                 },
@@ -215,8 +219,8 @@
                             0.5
                         ]
                     ],
-                    "status": "planned",
-                    "completion": 0.0,
+                    "status": "active",
+                    "completion": 0.975,
                     "changed_by": "",
                     "change_reason": ""
                 },
@@ -415,17 +419,17 @@
             "generated_at": "2026-05-21T00:12:12"
         },
         "current_task": {
-            "id": "school_morning",
-            "title": "在学校上课",
-            "start": "08:00",
-            "end": "12:00",
-            "progress": 0.567,
+            "id": "school_afternoon",
+            "title": "下午课程和社团",
+            "start": "13:00",
+            "end": "15:40",
+            "progress": 0.975,
             "interruptible": false,
-            "private_thought": "课上不能一直看手机，只能在课间偷偷确认。",
+            "private_thought": "下午容易犯困，但还是要认真听。",
             "category": "school",
-            "last_interrupted_at": "2026-05-21T10:16:15",
+            "last_interrupted_at": "2026-05-21T15:35:51",
             "status": "active",
-            "completion": 0.567,
+            "completion": 0.975,
             "changed_by": "",
             "change_reason": ""
         },
@@ -434,25 +438,28 @@
                 "sleep": [],
                 "school_morning": [
                     "school_morning:0"
+                ],
+                "school_afternoon": [
+                    "school_afternoon:0"
                 ]
             }
         },
         "last_interruption": {
-            "task_id": "school_morning",
-            "task_title": "在学校上课",
+            "task_id": "school_afternoon",
+            "task_title": "下午课程和社团",
             "interruptible": false,
-            "ts": "2026-05-21T10:16:15"
+            "ts": "2026-05-21T15:35:51"
         },
         "interruption_state": {
-            "task_id": "school_morning",
-            "task_title": "在学校上课",
-            "started_at": "2026-05-21T10:02:55",
-            "last_message_at": "2026-05-21T10:16:15",
-            "message_count": 2,
-            "interrupted_minutes": 13,
+            "task_id": "school_afternoon",
+            "task_title": "下午课程和社团",
+            "started_at": "2026-05-21T15:20:11",
+            "last_message_at": "2026-05-21T15:35:51",
+            "message_count": 9,
+            "interrupted_minutes": 15,
             "impact": "distracted",
             "note": "聊天影响到了不可轻易调整的任务，只作为分心记录。",
-            "last_request_text": "让你不要一个人撑伞？虽然我确实想要成为芳乃的依靠，但是我们昨天好像没有提起这个话吧"
+            "last_request_text": "我只是想见你了芳乃\n我们一定会再见的"
         },
         "plan_changes": []
     },
@@ -490,14 +497,14 @@
             }
         ],
         "atmosphere": {
-            "humidity": 0.642,
-            "brightness": 0.295,
-            "quietness": 0.595,
-            "outdoor_energy": 0.394,
-            "comfort": 0.683
+            "humidity": 0.816,
+            "brightness": 0.233,
+            "quietness": 0.63,
+            "outdoor_energy": 0.363,
+            "comfort": 0.688
         }
     },
     "last_diary_date": "05月20日",
-    "last_event_time": 1779328802.951734,
-    "last_interaction": "2026-05-21 10:16"
+    "last_event_time": 1779345397.437662,
+    "last_interaction": "2026-05-21 15:36"
 }

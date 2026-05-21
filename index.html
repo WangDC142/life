@@ -1038,7 +1038,7 @@ document.addEventListener('click', (e) => {
 // ========== 启动 ==========
 timeLabel.textContent = new Date().toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit'});
 init().then(() => {
-    setInterval(pollProactive, 5000);
+    setInterval(pollProactive, 30000);
 });
 </script>
 </body>

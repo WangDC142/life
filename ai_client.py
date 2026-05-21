@@ -1,15 +1,10 @@
-import csv as _csv
 import json
-import os
 import re
 import time
-from datetime import datetime
 
 from openai import OpenAI
 
 from config import (
-    AI_LOG_FILE,
-    AI_LOG_MAX,
     API_KEY,
     BASE_URL,
     MODEL_NAME,
@@ -37,43 +32,6 @@ def robust_json_decode(text):
         return json.loads(json_str)
     except Exception:
         return None
-
-
-def _log_chat(ts, user_msg, image_desc, ai_reply):
-    """追加一条对话记录到 CSV 日志（用户+AI 合为一行）"""
-    try:
-        file_exists = os.path.exists(AI_LOG_FILE)
-        rows = []
-        if file_exists:
-            with open(AI_LOG_FILE, 'r', encoding='utf-8-sig', newline='') as f:
-                reader = _csv.reader(f)
-                header = next(reader, None)
-                rows = list(reader)
-        else:
-            header = ["ts", "user_message", "image_description", "ai_reply"]
-
-        # 转义换行符，保证每行是独立 CSV 行
-        def escape(s):
-            return s.replace('\n', '\\n').replace('\r', '\\r') if s else ""
-
-        rows.append([ts, escape(user_msg), escape(image_desc), escape(ai_reply)])
-        rows = rows[-AI_LOG_MAX:]
-
-        with open(AI_LOG_FILE, 'w', encoding='utf-8-sig', newline='') as f:
-            writer = _csv.writer(f)
-            writer.writerow(header)
-            writer.writerows(rows)
-    except Exception as e:
-        print(f"[CSV log error] {e}")
-
-
-def _log_event(endpoint, data):
-    """追加非对话事件到 CSV 日志（compress/snapshot/poll）；chat 由 /api/chat 自己记"""
-    if endpoint == "chat":
-        return
-    _log_chat(datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
-              f"[{endpoint}]", "",
-              data.get("text", data.get("message_to_user", str(data)[:200])))
 
 
 def describe_media(base64_data, media_type="image"):
@@ -118,7 +76,7 @@ def describe_media(base64_data, media_type="image"):
         return ""
 
 
-def call_ai(messages, expect_json=True, enable_thinking=True, endpoint=""):
+def call_ai(messages, expect_json=True, enable_thinking=True):
     for attempt in range(2):
         try:
             temp_messages = messages.copy()
@@ -138,10 +96,8 @@ def call_ai(messages, expect_json=True, enable_thinking=True, endpoint=""):
             if expect_json:
                 res = robust_json_decode(content)
                 if res:
-                    _log_event(endpoint, res)
                     return res
             else:
-                _log_event(endpoint, {"text": content})
                 return content
         except Exception as e:
             if attempt == 1:

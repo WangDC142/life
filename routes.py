@@ -5,7 +5,7 @@ from datetime import datetime
 
 from flask import jsonify, request, send_from_directory
 
-from ai_client import _log_chat, call_ai, describe_media
+from ai_client import call_ai, describe_media
 from life_engine import MOOD_DYNAMICS, get_game_time, time_of_day
 from memory_store import (
     _is_duplicate,
@@ -42,13 +42,15 @@ def register_routes(app, ctx):
 
         # 刷新系统时间上下文（传入用户消息用于语义检索，含图片描述）
         ctx.engine.note_user_interruption(user_msg)
-        ctx.messages[0] = {"role": "system", "content": build_system_prompt(ctx, user_query=user_msg, image_description=image_desc)}
 
         user_content = display_msg
         if image_desc:
             user_content += f"\n[系统提示：将臣大人刚才发了一张照片。照片的视觉描述如下：{image_desc}]"
-        ctx.messages.append({"role": "user", "content": user_content})
-        res = call_ai(ctx.messages, endpoint="chat")
+        messages = [
+            {"role": "system", "content": build_system_prompt(ctx, user_query=user_msg, image_description=image_desc)},
+            {"role": "user", "content": user_content},
+        ]
+        res = call_ai(messages)
 
         if not res:
             return jsonify({"reply": "（信号好像断了...）", "stats": stats_dict()})
@@ -56,10 +58,7 @@ def register_routes(app, ctx):
         apply_emotional_inertia(res.get("new_stress", ctx.engine.stress), res.get("mood", ctx.engine.mood))
         ctx.engine.energy = clamp(res.get("new_energy", ctx.engine.energy))
         reply = res.get("message_to_user", "...")
-        _log_chat(datetime.now().strftime("%Y-%m-%dT%H:%M:%S"), user_msg, image_desc, reply)
         ctx.engine.apply_plan_update(res.get("plan_update"), user_msg, reply)
-
-        ctx.messages.append({"role": "assistant", "content": reply})
 
         # 互动后降低寂寞感
         ctx.engine.loneliness = max(5, ctx.engine.loneliness - 25)
@@ -90,8 +89,6 @@ def register_routes(app, ctx):
         # 同步引擎状态到记忆
         ctx.engine.stress = ctx.memory["stats"].get("stress", ctx.engine.stress)
         ctx.engine.energy = ctx.memory["stats"].get("energy", ctx.engine.energy)
-
-        ctx.messages = [{"role": "system", "content": build_system_prompt(ctx)}]
 
         game_day, game_hour, _, time_str = get_game_time()
         pending = ctx.memory.get("pending_messages", [])
@@ -192,7 +189,6 @@ def register_routes(app, ctx):
         try:
             # 芳乃决定主动发消息了
             ctx.engine.last_proactive = time.time()
-            ctx.messages[0] = {"role": "system", "content": build_system_prompt(ctx)}
             proactive_context = build_proactive_context(ctx, event_desc, ai_prompt)
 
             active_prompt = (
@@ -209,7 +205,11 @@ def register_routes(app, ctx):
                 f"要求: 必须以JSON格式回复，包含 persona 要求的全部字段；没有计划变更时 plan_update={{\"type\":\"none\",\"accepted\":false}}。"
             )
 
-            res = call_ai(ctx.messages + [{"role": "user", "content": active_prompt}], endpoint="poll")
+            messages = [
+                {"role": "system", "content": build_system_prompt(ctx)},
+                {"role": "user", "content": active_prompt},
+            ]
+            res = call_ai(messages)
 
             if not res:
                 return jsonify({
@@ -227,7 +227,6 @@ def register_routes(app, ctx):
             reply = res.get("message_to_user", "")
             ctx.engine.apply_plan_update(res.get("plan_update"), event_desc, reply)
 
-            ctx.messages.append({"role": "assistant", "content": reply})
             ctx.engine.loneliness = max(5, ctx.engine.loneliness - 20)
             ctx.engine.last_contact = time.time()
 
@@ -275,6 +274,7 @@ def register_routes(app, ctx):
             "game_time": time_str,
             "game_day": game_day,
             "time_desc": time_of_day(game_hour),
+            "recent_turn_count": len(ctx.memory.get("summaries", [])),
             "recent_events": ctx.engine.recent_events[-5:] if ctx.engine.recent_events else [],
             "world": {
                 "weather": ctx.engine.weather_engine.current,

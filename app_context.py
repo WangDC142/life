@@ -9,4 +9,3 @@ class AppContext:
     memory: dict
     last_diary_date: str = ""
     ai_lock: threading.Lock = field(default_factory=threading.Lock)
-    messages: list = field(default_factory=list)

@@ -1,43 +1,11 @@
 {
-  "updated": "2026-05-21 10:18",
+  "updated": "2026-05-21 15:36",
   "items": [
     {
       "source": "知乎",
-      "word": "低智商犯罪大结局",
+      "word": "巨力索具被证监会立案",
       "desc": "热榜话题",
-      "link": "https://www.zhihu.com/search?type=content&q=%E4%BD%8E%E6%99%BA%E5%95%86%E7%8A%AF%E7%BD%AA%E5%A4%A7%E7%BB%93%E5%B1%80",
-      "detail": null,
-      "shown": false
-    },
-    {
-      "source": "知乎",
-      "word": "速览中东危局40小时",
-      "desc": "热榜话题",
-      "link": "https://www.zhihu.com/search?type=content&q=%E9%80%9F%E8%A7%88%E4%B8%AD%E4%B8%9C%E5%8D%B1%E5%B1%8040%E5%B0%8F%E6%97%B6",
-      "detail": null,
-      "shown": false
-    },
-    {
-      "source": "知乎",
-      "word": "马刺vs雷霆",
-      "desc": "热榜话题",
-      "link": "https://www.zhihu.com/search?type=content&q=%E9%A9%AC%E5%88%BAvs%E9%9B%B7%E9%9C%86",
-      "detail": null,
-      "shown": false
-    },
-    {
-      "source": "知乎",
-      "word": "谷歌开发者大会",
-      "desc": "热榜话题",
-      "link": "https://www.zhihu.com/search?type=content&q=%E8%B0%B7%E6%AD%8C%E5%BC%80%E5%8F%91%E8%80%85%E5%A4%A7%E4%BC%9A",
-      "detail": null,
-      "shown": false
-    },
-    {
-      "source": "知乎",
-      "word": "美以袭击伊朗",
-      "desc": "热榜话题",
-      "link": "https://www.zhihu.com/search?type=content&q=%E7%BE%8E%E4%BB%A5%E8%A2%AD%E5%87%BB%E4%BC%8A%E6%9C%97",
+      "link": "https://www.zhihu.com/search?type=content&q=%E5%B7%A8%E5%8A%9B%E7%B4%A2%E5%85%B7%E8%A2%AB%E8%AF%81%E7%9B%91%E4%BC%9A%E7%AB%8B%E6%A1%88",
       "detail": null,
       "shown": false
     },
@@ -59,9 +27,9 @@
     },
     {
       "source": "知乎",
-      "word": "以色列宣布袭击伊朗",
+      "word": "速览中东危局40小时",
       "desc": "热榜话题",
-      "link": "https://www.zhihu.com/search?type=content&q=%E4%BB%A5%E8%89%B2%E5%88%97%E5%AE%A3%E5%B8%83%E8%A2%AD%E5%87%BB%E4%BC%8A%E6%9C%97",
+      "link": "https://www.zhihu.com/search?type=content&q=%E9%80%9F%E8%A7%88%E4%B8%AD%E4%B8%9C%E5%8D%B1%E5%B1%8040%E5%B0%8F%E6%97%B6",
       "detail": null,
       "shown": false
     },
@@ -75,9 +43,41 @@
     },
     {
       "source": "知乎",
-      "word": "A股三大指数集体翻红",
+      "word": "杨梅商贩浸泡8000倍超甜三无添加剂",
       "desc": "热榜话题",
-      "link": "https://www.zhihu.com/search?type=content&q=A%E8%82%A1%E4%B8%89%E5%A4%A7%E6%8C%87%E6%95%B0%E9%9B%86%E4%BD%93%E7%BF%BB%E7%BA%A2",
+      "link": "https://www.zhihu.com/search?type=content&q=%E6%9D%A8%E6%A2%85%E5%95%86%E8%B4%A9%E6%B5%B8%E6%B3%A18000%E5%80%8D%E8%B6%85%E7%94%9C%E4%B8%89%E6%97%A0%E6%B7%BB%E5%8A%A0%E5%89%82",
+      "detail": null,
+      "shown": false
+    },
+    {
+      "source": "知乎",
+      "word": "美以袭击伊朗",
+      "desc": "热榜话题",
+      "link": "https://www.zhihu.com/search?type=content&q=%E7%BE%8E%E4%BB%A5%E8%A2%AD%E5%87%BB%E4%BC%8A%E6%9C%97",
+      "detail": null,
+      "shown": false
+    },
+    {
+      "source": "知乎",
+      "word": "谷歌开发者大会",
+      "desc": "热榜话题",
+      "link": "https://www.zhihu.com/search?type=content&q=%E8%B0%B7%E6%AD%8C%E5%BC%80%E5%8F%91%E8%80%85%E5%A4%A7%E4%BC%9A",
+      "detail": null,
+      "shown": false
+    },
+    {
+      "source": "知乎",
+      "word": "上海交大学生豆包伪造证据私吞奖金",
+      "desc": "热榜话题",
+      "link": "https://www.zhihu.com/search?type=content&q=%E4%B8%8A%E6%B5%B7%E4%BA%A4%E5%A4%A7%E5%AD%A6%E7%94%9F%E8%B1%86%E5%8C%85%E4%BC%AA%E9%80%A0%E8%AF%81%E6%8D%AE%E7%A7%81%E5%90%9E%E5%A5%96%E9%87%91",
+      "detail": null,
+      "shown": false
+    },
+    {
+      "source": "知乎",
+      "word": "以色列宣布袭击伊朗",
+      "desc": "热榜话题",
+      "link": "https://www.zhihu.com/search?type=content&q=%E4%BB%A5%E8%89%B2%E5%88%97%E5%AE%A3%E5%B8%83%E8%A2%AD%E5%87%BB%E4%BC%8A%E6%9C%97",
       "detail": null,
       "shown": false
     }
