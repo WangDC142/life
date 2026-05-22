@@ -1,6 +1,9 @@
 import json
+import os
 import re
 import time
+import uuid
+from datetime import datetime
 
 from openai import OpenAI
 
@@ -8,6 +11,7 @@ from config import (
     API_KEY,
     BASE_URL,
     MODEL_NAME,
+    PROMPT_DEBUG_LOG,
     VISION_API_KEY,
     VISION_BASE_URL,
     VISION_MODEL,
@@ -15,6 +19,23 @@ from config import (
 
 client = OpenAI(api_key=API_KEY, base_url=BASE_URL)
 vision_client = OpenAI(api_key=VISION_API_KEY, base_url=VISION_BASE_URL)
+
+
+def _prompt_debug_path():
+    day = datetime.now().strftime("%Y-%m-%d")
+    return os.path.join("debug", "prompts", f"{day}.jsonl")
+
+
+def _write_prompt_debug(record):
+    if not PROMPT_DEBUG_LOG:
+        return
+    try:
+        path = _prompt_debug_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except Exception as e:
+        print(f"[Prompt debug log error] {e}")
 
 def robust_json_decode(text):
     try:
@@ -76,30 +97,50 @@ def describe_media(base64_data, media_type="image"):
         return ""
 
 
-def call_ai(messages, expect_json=True, enable_thinking=True):
+def call_ai(messages, expect_json=True, enable_thinking=True, endpoint="chat"):
+    call_id = str(uuid.uuid4())
     for attempt in range(2):
+        temp_messages = messages.copy()
+        if expect_json:
+            temp_messages[-1] = {
+                "role": temp_messages[-1]["role"],
+                "content": temp_messages[-1]["content"] + " (请严格以JSON格式输出，不要有额外文字)"
+            }
+        debug_record = {
+            "ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
+            "call_id": call_id,
+            "attempt": attempt + 1,
+            "endpoint": endpoint,
+            "model": MODEL_NAME,
+            "expect_json": expect_json,
+            "enable_thinking": enable_thinking,
+            "messages": temp_messages,
+        }
         try:
-            temp_messages = messages.copy()
-            if expect_json:
-                temp_messages[-1] = {
-                    "role": temp_messages[-1]["role"],
-                    "content": temp_messages[-1]["content"] + " (请严格以JSON格式输出，不要有额外文字)"
-                }
-
             kwargs = dict(model=MODEL_NAME, messages=temp_messages, timeout=30)
             if enable_thinking:
                 kwargs["extra_body"] = {"thinking": {"type": "enabled"}}
 
             response = client.chat.completions.create(**kwargs)
             content = response.choices[0].message.content
+            debug_record["raw_response"] = content
 
             if expect_json:
                 res = robust_json_decode(content)
                 if res:
+                    debug_record["parsed_json"] = True
+                    _write_prompt_debug(debug_record)
                     return res
+                debug_record["parsed_json"] = False
+                debug_record["parse_error"] = "robust_json_decode returned None"
+                _write_prompt_debug(debug_record)
             else:
+                _write_prompt_debug(debug_record)
                 return content
         except Exception as e:
+            debug_record["error_type"] = type(e).__name__
+            debug_record["error"] = str(e)
+            _write_prompt_debug(debug_record)
             if attempt == 1:
                 print(f"[API错误] {e}")
             time.sleep(1)

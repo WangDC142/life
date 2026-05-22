@@ -3,6 +3,7 @@
 API_KEY = "sk-ed5d11b2d3fb4ddcb7acdf46eb3b41f8"
 BASE_URL = "https://api.deepseek.com"
 MODEL_NAME = "deepseek-v4-pro"
+PROMPT_DEBUG_LOG = True
 
 PERSONA_FILE = "yoshino_persona.txt"
 MEMORY_FILE = "yoshino_memory.json"
@@ -14,6 +15,12 @@ MEMORY_DELIVERY_FILE = "delivery.json"
 VISION_API_KEY = "sk-mrc9my4gANg4NiObGVcs8gS2pjjmgoFK2ZF5OQo55lRpppKX"
 VISION_BASE_URL = "https://api.moonshot.cn/v1"
 VISION_MODEL = "moonshot-v1-8k-vision-preview"
+IMAGE_API_BASE_URL = "http://localhost:8000"
+IMAGE_API_KEY = "chatgpt2api"
+IMAGE_MODEL = "gpt-image-2"
+IMAGE_OUTPUT_DIR = "generated_images"
+IMAGE_SIZE = "1024x1024"
+IMAGE_TIMEOUT = 120
 SOCIAL_CACHE_FILE = "social_cache.json"
 SOCIAL_HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0"

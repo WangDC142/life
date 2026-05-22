@@ -635,8 +635,8 @@ function renderServerHistory(history, fallbackDay) {
             if (turn.user && String(turn.user).trim()) {
                 addBubble(String(turn.user).trim(), 'me', ts, day);
             }
-            if (turn.assistant && String(turn.assistant).trim()) {
-                addBubble(String(turn.assistant).trim(), 'other', ts, day);
+            if ((turn.assistant && String(turn.assistant).trim()) || turn.image) {
+                addBubble(String(turn.assistant || '').trim(), 'other', ts, day, turn.image || null, turn.media_type || 'image');
             }
         });
     } finally {
@@ -787,7 +787,7 @@ function addBubble(text, side, timestamp, dateStr, mediaBase64, mediaType) {
 
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
-    if (mediaBase64 && side === 'me') {
+    if (mediaBase64) {
         if (mediaType === 'video') {
             const vid = document.createElement('video');
             vid.src = mediaBase64;
@@ -913,7 +913,7 @@ async function flushMessages() {
         const data = await res.json();
         setTyping(false);
         await new Promise(r => setTimeout(r, 1500));
-        await showYoshinoReply(data.reply, data.game_day);
+        await showYoshinoReply(data.reply, data.game_day, data.image || null, data.media_type || 'image');
         updateStats(data);
         if (data.game_time) updateGameTime(data.game_time, data.game_day);
     } catch (e) {
@@ -942,21 +942,28 @@ function resetIdle() {
 }
 
 // 芳乃回复拆多条，依次弹出，全部弹出后 resolve
-function showYoshinoReply(text, gameDay) {
+function showYoshinoReply(text, gameDay, mediaSrc, mediaType) {
     return new Promise(resolve => {
+        text = text || '';
         let parts = text.split('|||');
         // 单条时兼容模型偶尔用的 // 分隔符
         if (parts.length === 1) {
             const slashParts = text.split('//').map(p => p.trim()).filter(Boolean);
             if (slashParts.length > 1) parts = slashParts;
         }
-        if (parts.length === 0) { resolve(); return; }
+        parts = parts.map(p => p.trim()).filter(Boolean);
+        if (parts.length === 0) {
+            if (mediaSrc) addBubble('', 'other', null, gameDay, mediaSrc, mediaType || 'image');
+            resolve();
+            return;
+        }
         let done = 0;
         parts.forEach((part, i) => {
             const trimmed = part.trim();
             if (!trimmed) { done++; return; }
             setTimeout(() => {
-                addBubble(trimmed, 'other', null, gameDay);
+                const attachMedia = mediaSrc && i === parts.length - 1;
+                addBubble(trimmed, 'other', null, gameDay, attachMedia ? mediaSrc : null, mediaType || 'image');
                 done++;
                 if (done >= parts.length) resolve();
             }, i * 1500);
@@ -978,7 +985,7 @@ async function pollProactive() {
 
         if (data.has_message) {
             if (data.event_desc) addEventTag(data.event_desc);
-            showYoshinoReply(data.reply, data.game_day);
+            showYoshinoReply(data.reply, data.game_day, data.image || null, data.media_type || 'image');
             // ack 确认接收，防止服务端重复投递
             if (data.msg_id) {
                 fetch('/api/ack', {
@@ -1027,7 +1034,7 @@ async function init() {
         if (data.pending_messages && data.pending_messages.length > 0) {
             for (const pm of data.pending_messages) {
                 if (pm.event_desc) addEventTag(pm.event_desc);
-                await showYoshinoReply(pm.text, pm.game_day);
+                await showYoshinoReply(pm.text || '', pm.game_day, pm.image || null, pm.media_type || 'image');
                 // ack 确认接收
                 if (pm.id) {
                     fetch('/api/ack', {

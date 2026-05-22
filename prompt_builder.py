@@ -89,13 +89,11 @@ def build_system_prompt(ctx, user_query=None, image_description=None):
     recent_summaries = summaries[-RECENT_CHAT_TURNS:]
     older_summaries = summaries[:-RECENT_CHAT_TURNS]
     relationship_entries = active_profile_texts(ctx.memory, "relationship_progress", limit=8)
-    emotional_entries = active_profile_texts(ctx.memory, "emotional_event", limit=8)
     pending_entries = [
         e for e in profile_entries(ctx.memory, status="pending", limit=8)
         if e.get("type") in ("user_fact", "preference", "uncertain")
     ]
     relationship_text = "\n".join(f"- {t}" for t in relationship_entries) if relationship_entries else "（还没有明确的关系进展）"
-    emotional_text = "\n".join(f"- {t}" for t in emotional_entries) if emotional_entries else "（暂时没有需要特别记住的情绪事件）"
     pending_text = "\n".join(
         f"- {e.get('text')}（置信度 {e.get('confidence', 0):.2f}，不要当成确定事实）"
         for e in pending_entries
@@ -172,8 +170,6 @@ def build_system_prompt(ctx, user_query=None, image_description=None):
 {facts_text}
 【关系进展】
 {relationship_text}
-【需要记住的情绪事件】
-{emotional_text}
 【待确认的信息（不要当成确定事实）】
 {pending_text}
 【记忆写入规则】默认不要写 memory_updates，除非这轮里将臣大人明确说出了稳定、长期、以后还应该记得的信息。普通关心、普通调情、芳乃自己的心情、一次性天气/课程/日常状态、你对关系的推断都不要写入。需要写时最多一条，只能写 user_fact、preference 或 relationship_progress；必须有来自将臣大人原话的依据。不要写 emotional_event，不要把芳乃自己的想象或误会写成画像记忆。
@@ -194,6 +190,7 @@ def build_system_prompt(ctx, user_query=None, image_description=None):
 【状态】: 心情 {ctx.engine.mood}({ctx.engine.mood_counter}) · 压力 {ctx.engine.stress} · 精力 {ctx.engine.energy} · 寂寞感 {ctx.engine.loneliness}
 【本轮表达校准】
 自然接话，优先推进当前话题。不要反复说“请忘掉/当作没听到/我什么都没说/真是不知廉耻”，不要靠自我否定表现害羞；如果将臣大人在表达亲近、想念或一起做某件事的愿望，要把这份亲近接住，可以害羞、嘴硬，但要流露一点期待和依赖。
+如果将臣大人纠正你，例如说“不是”“我说的是我自己”“你理解错了”“我没说过”“不是这个意思”，必须以他的纠正为准，先简短承认自己误会了，再回到他的真实状态或话题。不要把纠正解释成“您故意捉弄”“您没说清楚”“让我上当”，也不要为了维护刚才的回复继续争辩。
 【计划变更规则】
 如果将臣大人明确要求你改变今天的生活安排，而你在回复里答应、折中或拒绝，请在 JSON 中额外包含 plan_update 字段。
 plan_update 格式：{{"type":"none|skip_task|shorten_task|delay_task|replace_task|note_preference","accepted":true/false,"target_task_id":"任务id或current","replacement_title":"可选","reason":"原因","emotional_note":"你的心情"}}

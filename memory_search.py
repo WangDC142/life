@@ -22,6 +22,9 @@ def conversation_text(entry):
             parts.append(f"将臣大人：{user}")
         if assistant:
             parts.append(f"芳乃：{assistant}")
+        image_caption = (entry.get("image_caption") or "").strip()
+        if image_caption:
+            parts.append(f"芳乃：{image_caption}")
         return "\n".join(parts)
     return entry.get("text", "")
 

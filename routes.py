@@ -6,6 +6,13 @@ from datetime import datetime
 from flask import jsonify, request, send_from_directory
 
 from ai_client import call_ai, describe_media
+from config import IMAGE_OUTPUT_DIR
+from image_service import (
+    generate_yoshino_photo,
+    proactive_event_wants_photo,
+    reply_allows_photo,
+    wants_photo,
+)
 from life_engine import MOOD_DYNAMICS, get_game_time, time_of_day
 from memory_store import (
     _is_duplicate,
@@ -23,6 +30,10 @@ def register_routes(app, ctx):
     @app.route('/')
     def index():
         return send_from_directory('.', 'index.html')
+
+    @app.route(f'/{IMAGE_OUTPUT_DIR}/<path:filename>')
+    def generated_image(filename):
+        return send_from_directory(IMAGE_OUTPUT_DIR, filename)
 
     @app.route('/api/chat', methods=['POST'])
     def chat():
@@ -50,7 +61,7 @@ def register_routes(app, ctx):
             {"role": "system", "content": build_system_prompt(ctx, user_query=user_msg, image_description=image_desc)},
             {"role": "user", "content": user_content},
         ]
-        res = call_ai(messages)
+        res = call_ai(messages, endpoint="chat")
 
         if not res:
             return jsonify({"reply": "（信号好像断了...）", "stats": stats_dict()})
@@ -59,6 +70,12 @@ def register_routes(app, ctx):
         ctx.engine.energy = clamp(res.get("new_energy", ctx.engine.energy))
         reply = res.get("message_to_user", "...")
         ctx.engine.apply_plan_update(res.get("plan_update"), user_msg, reply)
+        photo = None
+        if not image_b64 and wants_photo(user_msg) and reply_allows_photo(reply):
+            try:
+                photo = generate_yoshino_photo(ctx, user_text=user_msg, reply=reply)
+            except Exception as exc:
+                print(f"[ImageAPI] generate failed: {exc}")
 
         # 互动后降低寂寞感
         ctx.engine.loneliness = max(5, ctx.engine.loneliness - 25)
@@ -68,13 +85,22 @@ def register_routes(app, ctx):
         ctx.memory["pending_messages"] = []
 
         # 保存记忆
-        save_memory(ctx, user_msg, reply)
+        save_memory(
+            ctx,
+            user_msg,
+            reply,
+            assistant_image=photo.get("image", "") if photo else "",
+            assistant_media_type=photo.get("media_type", "image") if photo else "image",
+            image_caption=photo.get("caption", "") if photo else "",
+        )
         handle_memory_updates(ctx, res.get("memory_updates", []), user_msg, reply)
         handle_goal_update(ctx, res.get("goal_update", ""))
         save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["summaries"])
 
         return jsonify({
             "reply": reply,
+            "image": photo.get("image", "") if photo else "",
+            "media_type": photo.get("media_type", "image") if photo else "image",
             "stats": stats_dict(),
             "mood": ctx.engine.mood,
             "activity": ctx.engine.activity,
@@ -97,6 +123,9 @@ def register_routes(app, ctx):
                 "ts": item.get("ts", ""),
                 "user": item.get("user", ""),
                 "assistant": item.get("assistant", ""),
+                "image": item.get("image", ""),
+                "media_type": item.get("media_type", "image"),
+                "image_caption": item.get("image_caption", ""),
             }
             for item in ctx.memory.get("summaries", [])[-50:]
             if isinstance(item, dict) and ("user" in item or "assistant" in item)
@@ -223,7 +252,7 @@ def register_routes(app, ctx):
                 {"role": "system", "content": build_system_prompt(ctx)},
                 {"role": "user", "content": active_prompt},
             ]
-            res = call_ai(messages)
+            res = call_ai(messages, endpoint="proactive")
 
             if not res:
                 return jsonify({
@@ -240,11 +269,24 @@ def register_routes(app, ctx):
             ctx.engine.energy = clamp(res.get("new_energy", ctx.engine.energy))
             reply = res.get("message_to_user", "")
             ctx.engine.apply_plan_update(res.get("plan_update"), event_desc, reply)
+            photo = None
+            if proactive_event_wants_photo(event_desc, ai_prompt) and reply_allows_photo(reply):
+                try:
+                    photo = generate_yoshino_photo(ctx, event_desc=event_desc, reply=reply)
+                except Exception as exc:
+                    print(f"[ImageAPI] proactive generate failed: {exc}")
 
             ctx.engine.loneliness = max(5, ctx.engine.loneliness - 20)
             ctx.engine.last_contact = time.time()
 
-            save_memory(ctx, "", reply)
+            save_memory(
+                ctx,
+                "",
+                reply,
+                assistant_image=photo.get("image", "") if photo else "",
+                assistant_media_type=photo.get("media_type", "image") if photo else "image",
+                image_caption=photo.get("caption", "") if photo else "",
+            )
             handle_memory_updates(ctx, res.get("memory_updates", []), "", reply)
             handle_goal_update(ctx, res.get("goal_update", ""))
 
@@ -253,6 +295,8 @@ def register_routes(app, ctx):
             ctx.memory["pending_messages"].append({
                 "id": msg_id,
                 "text": reply,
+                "image": photo.get("image", "") if photo else "",
+                "media_type": photo.get("media_type", "image") if photo else "image",
                 "event_desc": event_desc,
                 "game_day": game_day,
                 "game_time": time_str
@@ -264,6 +308,8 @@ def register_routes(app, ctx):
             return jsonify({
                 "has_message": True,
                 "reply": reply,
+                "image": photo.get("image", "") if photo else "",
+                "media_type": photo.get("media_type", "image") if photo else "image",
                 "event_desc": event_desc,
                 "msg_id": msg_id,
                 "stats": stats_dict(),

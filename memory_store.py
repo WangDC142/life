@@ -342,13 +342,18 @@ def save_data(ctx, stats, summaries):
     ctx.memory.update(data)
     _write_split_memory(ctx.memory)
 
-def save_memory(ctx, user_text, assistant_text):
+def save_memory(ctx, user_text, assistant_text, assistant_image="", assistant_media_type="image", image_caption=""):
     """Save one raw conversation turn for readable history and retrieval."""
-    ctx.memory["summaries"].append({
+    turn = {
         "ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
         "user": (user_text or "").strip(),
         "assistant": (assistant_text or "").strip(),
-    })
+    }
+    if assistant_image:
+        turn["image"] = assistant_image
+        turn["media_type"] = assistant_media_type or "image"
+        turn["image_caption"] = image_caption or "发送了一张照片"
+    ctx.memory["summaries"].append(turn)
     ctx.memory["summaries"] = ctx.memory["summaries"][-SUMMARY_LIMIT:]
 
 
@@ -580,7 +585,7 @@ def generate_daily_memory(ctx, target_date=None):
     ]
 
     try:
-        result = call_ai(msgs, expect_json=False, enable_thinking=False)
+        result = call_ai(msgs, expect_json=False, enable_thinking=False, endpoint="daily_memory")
         if result and isinstance(result, str) and result.strip():
             text = result.strip()[:900]
             daily.append({"day": target_day, "text": f"{target_day}：{text}"})
@@ -642,7 +647,7 @@ def write_diary(ctx):
         {"role": "user", "content": prompt}
     ]
 
-    result = call_ai(msgs, expect_json=False, enable_thinking=False)
+    result = call_ai(msgs, expect_json=False, enable_thinking=False, endpoint="diary")
     if result and isinstance(result, str) and result.strip():
         today = get_game_time()[0]
         diary_entry = f"{today}：{result.strip()[:120]}"

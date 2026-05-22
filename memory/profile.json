@@ -1,6 +1,6 @@
 {
     "stats": {
-        "stress": 30,
+        "stress": 27,
         "energy": 26
     },
     "user_facts": [
@@ -423,10 +423,12 @@
                 "将臣大人认真地想象和芳乃一起在雨中漫步的场景",
                 "芳乃感到害羞但内心喜悦"
             ],
-            "status": "active",
+            "status": "archived",
             "evidence": "将臣大人描述了一起在屋檐下听雨的画面，芳乃坦率地说自己会愿意。",
             "expires_at": null,
-            "last_seen_at": "2026-05-20T10:02:36"
+            "last_seen_at": "2026-05-20T10:02:36",
+            "archived_at": "2026-05-22T16:08:39",
+            "archive_reason": "prompt_pollution_cleanup_2026_05_22"
         },
         {
             "id": "mem_1779243468532",
@@ -567,9 +569,11 @@
                 "将臣大人用自己编的猫语连番逗芳乃",
                 "虽然被捉弄但芳乃没有真的生气"
             ],
-            "status": "active",
+            "status": "archived",
             "evidence": "将臣大人连续喵叫后解释这是自己创的猫语，芳乃的反应是好气又好笑而非疏远或生气",
-            "expires_at": null
+            "expires_at": null,
+            "archived_at": "2026-05-22T16:08:39",
+            "archive_reason": "prompt_pollution_cleanup_2026_05_22"
         },
         {
             "id": "mem_1779266146946",
@@ -585,9 +589,11 @@
                 "虽然嘴上抗议但心情很好",
                 "被将臣大人用自创的猫语捉弄"
             ],
-            "status": "active",
+            "status": "archived",
             "evidence": "将臣大人承认是自创的猫语，芳乃说'真是个会捉弄人的小骗子'但语气是害羞中带笑",
-            "expires_at": null
+            "expires_at": null,
+            "archived_at": "2026-05-22T16:08:39",
+            "archive_reason": "prompt_pollution_cleanup_2026_05_22"
         },
         {
             "id": "mem_1779266226025",
@@ -604,9 +610,11 @@
                 "心里觉得温暖",
                 "芳乃自然地分享了日常生活的细节"
             ],
-            "status": "active",
+            "status": "archived",
             "evidence": "芳乃主动说可以带将臣大人走那段路，还提到萤火虫——说明她愿意让他参与自己的生活",
-            "expires_at": null
+            "expires_at": null,
+            "archived_at": "2026-05-22T16:08:39",
+            "archive_reason": "prompt_pollution_cleanup_2026_05_22"
         },
         {
             "id": "mem_1779266291430",
@@ -622,9 +630,11 @@
                 "将臣大人对芳乃的日常生活细节表现出认真的关心",
                 "芳乃感到害羞但开心"
             ],
-            "status": "active",
+            "status": "archived",
             "evidence": "将臣大人追问放学后先去神社再回家的流程，芳乃问'您是真的在想象我每天怎么过的吗'并表达害羞",
-            "expires_at": null
+            "expires_at": null,
+            "archived_at": "2026-05-22T16:08:39",
+            "archive_reason": "prompt_pollution_cleanup_2026_05_22"
         },
         {
             "id": "mem_1779266381752",
@@ -640,9 +650,11 @@
                 "将臣大人追问芳乃的日常生活细节",
                 "芳乃害羞但高兴"
             ],
-            "status": "active",
+            "status": "archived",
             "evidence": "将臣大人表示想了解芳乃每天的生活，芳乃回应时语气柔软但认真",
-            "expires_at": null
+            "expires_at": null,
+            "archived_at": "2026-05-22T16:08:39",
+            "archive_reason": "prompt_pollution_cleanup_2026_05_22"
         },
         {
             "id": "mem_1779266493537",
@@ -661,9 +673,11 @@
                 "调侃穗织",
                 "还认真规划了以后带他去猫咪咖啡店的场景"
             ],
-            "status": "active",
+            "status": "archived",
             "evidence": "芳乃在回复中半嗔半喜地回应了调侃，并主动提到以后带将臣大人去咖啡店的设想",
-            "expires_at": null
+            "expires_at": null,
+            "archived_at": "2026-05-22T16:08:39",
+            "archive_reason": "prompt_pollution_cleanup_2026_05_22"
         },
         {
             "id": "mem_1779266493537",
@@ -699,9 +713,11 @@
                 "蕾娜",
                 "还提到了我和茉子"
             ],
-            "status": "active",
+            "status": "archived",
             "evidence": "将臣大人说'我经常也会想念在橞织的日子，惬意，无忧无虑，还要你，茉子，从雨，蕾娜'",
-            "expires_at": null
+            "expires_at": null,
+            "archived_at": "2026-05-22T16:08:39",
+            "archive_reason": "prompt_pollution_cleanup_2026_05_22"
         },
         {
             "id": "mem_1779266998651",
@@ -737,9 +753,11 @@
                 "想让他第一个知道",
                 "芳乃主动分享神乐舞的进步"
             ],
-            "status": "active",
+            "status": "archived",
             "evidence": "芳乃练舞时有小进步，主动发消息告诉将臣大人，并提到上次他说想看神乐舞的事",
-            "expires_at": null
+            "expires_at": null,
+            "archived_at": "2026-05-22T16:08:39",
+            "archive_reason": "prompt_pollution_cleanup_2026_05_22"
         },
         {
             "id": "mem_1779276103206",
@@ -755,9 +773,11 @@
                 "将臣大人关心芳乃练神乐舞别太辛苦",
                 "芳乃觉得腿没那么酸了"
             ],
-            "status": "active",
+            "status": "archived",
             "evidence": "将臣大人说'别太辛苦哦'，芳乃回应'好像也不那么累了'",
-            "expires_at": null
+            "expires_at": null,
+            "archived_at": "2026-05-22T16:08:39",
+            "archive_reason": "prompt_pollution_cleanup_2026_05_22"
         },
         {
             "id": "mem_1779276193234",
@@ -851,9 +871,11 @@
                 "将臣大人主动关心芳乃晾晒巫女服的日常小事",
                 "芳乃感到被惦记的温暖"
             ],
-            "status": "active",
+            "status": "archived",
             "evidence": "将臣大人问'巫女服干了吗'",
-            "expires_at": null
+            "expires_at": null,
+            "archived_at": "2026-05-22T16:08:39",
+            "archive_reason": "prompt_pollution_cleanup_2026_05_22"
         },
         {
             "id": "mem_1779279021538",
@@ -888,9 +910,11 @@
                 "芳乃感到害羞但内心喜悦",
                 "芳乃的事我当然记得清楚"
             ],
-            "status": "active",
+            "status": "archived",
             "evidence": "将臣大人主动表示记得芳乃的事，包括国文课被表扬的细节",
-            "expires_at": null
+            "expires_at": null,
+            "archived_at": "2026-05-22T16:08:39",
+            "archive_reason": "prompt_pollution_cleanup_2026_05_22"
         },
         {
             "id": "mem_1779279145080",
@@ -905,9 +929,11 @@
             "tags": [
                 "将臣大人喜欢逗芳乃看她害羞或生气的反应"
             ],
-            "status": "active",
+            "status": "archived",
             "evidence": "将臣大人说想看芳乃生气的样子，觉得可爱",
-            "expires_at": null
+            "expires_at": null,
+            "archived_at": "2026-05-22T16:08:39",
+            "archive_reason": "prompt_pollution_cleanup_2026_05_22"
         },
         {
             "id": "mem_1779286485441",
@@ -924,9 +950,11 @@
                 "虽然嘴上让他别催",
                 "被将臣大人问起作业进度"
             ],
-            "status": "active",
+            "status": "archived",
             "evidence": "芳乃听到将臣大人问作业，没有真的不耐烦，反而特意解释了进度和手酸的事",
-            "expires_at": null
+            "expires_at": null,
+            "archived_at": "2026-05-22T16:08:39",
+            "archive_reason": "prompt_pollution_cleanup_2026_05_22"
         },
         {
             "id": "mem_1779286653149",
@@ -959,9 +987,11 @@
                 "喜欢看芳乃害羞又拿他没办法的反应",
                 "将臣大人会撒娇似的要求芳乃撒娇"
             ],
-            "status": "active",
+            "status": "archived",
             "evidence": "这次对话中将臣大人明确要求芳乃撒娇，并表示要让他感到'开心和爽'",
-            "expires_at": null
+            "expires_at": null,
+            "archived_at": "2026-05-22T16:08:39",
+            "archive_reason": "prompt_pollution_cleanup_2026_05_22"
         },
         {
             "id": "mem_1779286933475",
@@ -980,9 +1010,11 @@
                 "芳乃虽然害羞但还是照做了",
                 "表示在意"
             ],
-            "status": "active",
+            "status": "archived",
             "evidence": "将臣大人说'不撒我今天都不理芳乃了'，芳乃撒娇后他又说'以后得多练'，芳乃追问'以后还愿意让我撒娇么'",
-            "expires_at": null
+            "expires_at": null,
+            "archived_at": "2026-05-22T16:08:39",
+            "archive_reason": "prompt_pollution_cleanup_2026_05_22"
         },
         {
             "id": "mem_1779287761518",
@@ -1037,9 +1069,11 @@
                 "今天仍念念不忘",
                 "芳乃因为将臣大人昨晚下雨时的关心"
             ],
-            "status": "active",
+            "status": "archived",
             "evidence": "芳乃主动提起昨晚的雨和那句不要一个人撑伞的话，表现出害羞但持续在意",
-            "expires_at": null
+            "expires_at": null,
+            "archived_at": "2026-05-22T16:08:39",
+            "archive_reason": "prompt_pollution_cleanup_2026_05_22"
         }
     ],
     "inner_goals": [
