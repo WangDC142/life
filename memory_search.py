@@ -53,7 +53,7 @@ def _parse_time_decay(entry, now):
     return 0.5  # 无法解析时间，给中等衰减
 
 
-def _tfidf_search(query, entries, top_n=10):
+def _tfidf_search(query, entries, top_n=10, source="memory"):
     """单库 TF-IDF 向量检索"""
     if not entries or not query.strip():
         return []
@@ -81,20 +81,20 @@ def _tfidf_search(query, entries, top_n=10):
             score *= _parse_time_decay(e, now)
             results.append((score, text))
         results.sort(key=lambda x: x[0], reverse=True)
-        return [{"text": t, "score": s} for s, t in results[:top_n] if s > 0.05]
+        return [{"text": t, "score": s, "source": source} for s, t in results[:top_n] if s > 0.05]
     except Exception:
         return []
 
 
 def semantic_search(query, summaries=None, daily=None, self_entries=None, top_n=10):
-    """三库语义检索：对话记忆 + 长期记忆 + 自我记忆，按比例合并"""
+    """Search raw chat turns, daily memories, and Yoshino's self memories."""
     summaries = summaries or []
     daily = daily or []
     self_entries = self_entries or []
     third = max(3, top_n // 3)
-    chat_results = _tfidf_search(query, summaries, top_n=third)
-    daily_results = _tfidf_search(query, daily, top_n=third)
-    self_results = _tfidf_search(query, self_entries, top_n=third)
+    chat_results = _tfidf_search(query, summaries, top_n=third, source="chat")
+    daily_results = _tfidf_search(query, daily, top_n=third, source="daily")
+    self_results = _tfidf_search(query, self_entries, top_n=third, source="self")
     combined = chat_results + daily_results + self_results
     combined.sort(key=lambda x: x.get("score", 0), reverse=True)
     return combined[:top_n]

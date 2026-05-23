@@ -15,34 +15,42 @@
         {
             "text": "05月22日：凌晨又醒了，想着将臣大人在做什么呢。今天在学校好几次都突然走神，差点被老师发现。晚饭时也是，总觉得将臣大人吃得不够多...不过香油钱多了些，稍微安心了点。啊，得去叮嘱他早点休息才行。晚安。",
             "ts": "2026-05-22T21:00:31"
+        },
+        {
+            "text": "05月23日：（轻轻写下）\n\n阴天的空气里有种让人安心的湿意。晚上读的小说里，女主角望着喜欢的人时心口发紧的描写，莫名让我脸颊也热热的。中午吃着饭，傍晚巡着社，脑子里都好几次闪过将臣大人的样子……真是的，连练舞的时候都心不在焉踩到了袖子。把脸埋进枕头，怎",
+            "ts": "2026-05-23T21:14:25"
         }
     ],
     "_pending_events": [
         {
-            "text": "05月22日 晚上：看恋爱小说时被一段情节打动",
-            "ts": "2026-05-22T21:41:00"
+            "text": "05月23日 晚上：看恋爱小说时被一段情节打动",
+            "ts": "2026-05-23T21:14:25"
+        },
+        {
+            "text": "05月23日 晚上：洗完澡后安静下来，忽然有点想撒娇",
+            "ts": "2026-05-23T21:49:50"
         }
     ],
     "life_state": {
-        "life_state_date": "05月22日",
+        "life_state_date": "05月24日",
         "schema_version": 2,
         "daily_plan": {
-            "date": "05月22日",
+            "date": "05月24日",
             "arc": {
-                "theme": "上学与神社之间的普通一天",
-                "tone": "平稳、认真，带着一点期待",
-                "main_goal": "上课、回神社帮忙，并继续练习神乐舞"
+                "theme": "神社事务和自我练习的一天",
+                "tone": "踏实、专注，偶尔放松",
+                "main_goal": "整理神社、练习神乐舞，也给自己一点休息"
             },
             "tasks": [
                 {
                     "id": "sleep",
                     "title": "就寝中",
                     "start": "00:00",
-                    "end": "05:50",
+                    "end": "06:20",
                     "category": "rest",
                     "interruptible": false,
                     "private_thoughts": [
-                        "还在睡梦里。"
+                        "还在被窝里，意识很浅。"
                     ],
                     "event_pool": [
                         [
@@ -53,30 +61,7 @@
                         ]
                     ],
                     "status": "active",
-                    "completion": 0.323,
-                    "changed_by": "",
-                    "change_reason": ""
-                },
-                {
-                    "id": "wake",
-                    "title": "起床洗漱",
-                    "start": "05:50",
-                    "end": "06:20",
-                    "category": "home",
-                    "interruptible": true,
-                    "private_thoughts": [
-                        "还没完全清醒，但得开始一天了。"
-                    ],
-                    "event_pool": [
-                        [
-                            "起床洗漱时想起将臣大人",
-                            "你正在起床洗漱，忽然想起将臣大人，想自然地和他说句话。",
-                            45,
-                            0.5
-                        ]
-                    ],
-                    "status": "planned",
-                    "completion": 0.0,
+                    "completion": 0.116,
                     "changed_by": "",
                     "change_reason": ""
                 },
@@ -84,12 +69,12 @@
                     "id": "morning_clean",
                     "title": "清扫神社落叶",
                     "start": "06:20",
-                    "end": "07:10",
+                    "end": "08:00",
                     "category": "shrine",
                     "interruptible": true,
                     "private_thoughts": [
                         "今天的空气还算清爽。",
-                        "上学前要先把神社照看好。"
+                        "想把参道扫得干干净净。"
                     ],
                     "event_pool": [
                         [
@@ -111,135 +96,37 @@
                     "change_reason": ""
                 },
                 {
-                    "id": "breakfast_school",
-                    "title": "吃早饭并准备上学",
-                    "start": "07:10",
-                    "end": "08:00",
+                    "id": "breakfast",
+                    "title": "吃早饭",
+                    "start": "08:00",
+                    "end": "08:40",
                     "category": "home",
                     "interruptible": true,
                     "private_thoughts": [
-                        "换好校服，书包也要检查。"
+                        "茉子做的早饭让人安心。"
                     ],
                     "event_pool": [
                         [
-                            "吃早饭并准备上学时想起将臣大人",
-                            "你正在吃早饭并准备上学，忽然想起将臣大人，想自然地和他说句话。",
+                            "吃早饭时想起将臣大人",
+                            "你正在吃早饭，忽然想起将臣大人，想自然地和他说句话。",
                             45,
                             0.5
                         ]
                     ],
                     "status": "planned",
                     "completion": 0.0,
-                    "changed_by": "",
-                    "change_reason": ""
-                },
-                {
-                    "id": "school_morning",
-                    "title": "在学校上课",
-                    "start": "08:00",
-                    "end": "12:00",
-                    "category": "school",
-                    "interruptible": false,
-                    "private_thoughts": [
-                        "课上不能一直看手机，只能在课间偷偷确认。"
-                    ],
-                    "event_pool": [
-                        [
-                            "课间听到同学讨论没听过的话题",
-                            "课间同学们聊起你不太懂的话题，你有点插不上话，想和将臣大人说说这种小小的孤单。",
-                            45,
-                            0.5
-                        ],
-                        [
-                            "老师表扬了你的作业",
-                            "老师表扬了你的作业，你第一个想告诉的人是将臣大人。",
-                            50,
-                            0.85
-                        ]
-                    ],
-                    "status": "planned",
-                    "completion": 0.0,
-                    "changed_by": "",
-                    "change_reason": ""
-                },
-                {
-                    "id": "lunch_school",
-                    "title": "和同学吃午饭",
-                    "start": "12:00",
-                    "end": "13:00",
-                    "category": "school",
-                    "interruptible": true,
-                    "private_thoughts": [
-                        "午休时会稍微想起将臣大人。"
-                    ],
-                    "event_pool": [
-                        [
-                            "午休时偷偷想了一下将臣大人",
-                            "午休安静下来，你突然有点想将臣大人，想悄悄发一条消息。",
-                            60,
-                            0.55
-                        ]
-                    ],
-                    "status": "planned",
-                    "completion": 0.0,
-                    "changed_by": "",
-                    "change_reason": ""
-                },
-                {
-                    "id": "school_afternoon",
-                    "title": "下午课程和社团",
-                    "start": "13:00",
-                    "end": "15:40",
-                    "category": "school",
-                    "interruptible": false,
-                    "private_thoughts": [
-                        "下午容易犯困，但还是要认真听。"
-                    ],
-                    "event_pool": [
-                        [
-                            "下午课程和社团时想起将臣大人",
-                            "你正在下午课程和社团，忽然想起将臣大人，想自然地和他说句话。",
-                            45,
-                            0.5
-                        ]
-                    ],
-                    "status": "active",
-                    "completion": 0.994,
-                    "changed_by": "",
-                    "change_reason": ""
-                },
-                {
-                    "id": "return_shrine",
-                    "title": "放学回神社",
-                    "start": "15:40",
-                    "end": "16:30",
-                    "category": "commute",
-                    "interruptible": true,
-                    "private_thoughts": [
-                        "回去的路上会看见商店街和夕光。"
-                    ],
-                    "event_pool": [
-                        [
-                            "放学路上看到一家新开的店",
-                            "放学路上看到一家新开的店，你觉得将臣大人可能会喜欢，想告诉他。",
-                            48,
-                            0.45
-                        ]
-                    ],
-                    "status": "active",
-                    "completion": 0.72,
                     "changed_by": "",
                     "change_reason": ""
                 },
                 {
                     "id": "shrine_duty",
                     "title": "处理神社事务",
-                    "start": "16:30",
-                    "end": "17:30",
+                    "start": "08:40",
+                    "end": "11:40",
                     "category": "shrine",
                     "interruptible": true,
                     "private_thoughts": [
-                        "护身符和香油钱箱都要确认。"
+                        "香油钱箱和护身符都要仔细确认。"
                     ],
                     "event_pool": [
                         [
@@ -261,14 +148,37 @@
                     "change_reason": ""
                 },
                 {
+                    "id": "lunch",
+                    "title": "吃午饭",
+                    "start": "11:40",
+                    "end": "12:40",
+                    "category": "home",
+                    "interruptible": true,
+                    "private_thoughts": [
+                        "午饭时会稍微放松下来。"
+                    ],
+                    "event_pool": [
+                        [
+                            "吃午饭时想起将臣大人",
+                            "你正在吃午饭，忽然想起将臣大人，想自然地和他说句话。",
+                            45,
+                            0.5
+                        ]
+                    ],
+                    "status": "planned",
+                    "completion": 0.0,
+                    "changed_by": "",
+                    "change_reason": ""
+                },
+                {
                     "id": "practice",
                     "title": "练习神乐舞",
-                    "start": "17:30",
-                    "end": "18:50",
+                    "start": "12:40",
+                    "end": "15:00",
                     "category": "practice",
                     "interruptible": true,
                     "private_thoughts": [
-                        "今天想把神乐舞练得更稳。"
+                        "今天想把转身动作练稳一点。"
                     ],
                     "event_pool": [
                         [
@@ -296,14 +206,60 @@
                     "change_reason": ""
                 },
                 {
+                    "id": "free_reading",
+                    "title": "看小说和休息",
+                    "start": "15:00",
+                    "end": "17:00",
+                    "category": "private",
+                    "interruptible": true,
+                    "private_thoughts": [
+                        "难得有一点自己的时间。"
+                    ],
+                    "event_pool": [
+                        [
+                            "看小说时被一段情节打动",
+                            "休息时读到一段温柔的情节，你忽然想和将臣大人聊聊。",
+                            50,
+                            0.55
+                        ]
+                    ],
+                    "status": "planned",
+                    "completion": 0.0,
+                    "changed_by": "",
+                    "change_reason": ""
+                },
+                {
+                    "id": "evening_shrine",
+                    "title": "傍晚巡看神社",
+                    "start": "17:00",
+                    "end": "18:30",
+                    "category": "shrine",
+                    "interruptible": true,
+                    "private_thoughts": [
+                        "夕阳落在屋檐上时会想起将臣大人。"
+                    ],
+                    "event_pool": [
+                        [
+                            "傍晚巡看神社时想起将臣大人",
+                            "你正在傍晚巡看神社，忽然想起将臣大人，想自然地和他说句话。",
+                            45,
+                            0.5
+                        ]
+                    ],
+                    "status": "planned",
+                    "completion": 0.0,
+                    "changed_by": "",
+                    "change_reason": ""
+                },
+                {
                     "id": "dinner",
                     "title": "吃晚饭",
-                    "start": "18:50",
-                    "end": "19:40",
+                    "start": "18:30",
+                    "end": "19:30",
                     "category": "home",
                     "interruptible": true,
                     "private_thoughts": [
-                        "晚饭时终于能坐下来喘口气。"
+                        "晚饭后身体终于松下来一点。"
                     ],
                     "event_pool": [
                         [
@@ -313,45 +269,16 @@
                             0.5
                         ]
                     ],
-                    "status": "active",
-                    "completion": 0.98,
+                    "status": "planned",
+                    "completion": 0.0,
                     "changed_by": "",
                     "change_reason": ""
                 },
                 {
-                    "id": "study",
-                    "title": "写作业和整理笔记",
-                    "start": "19:40",
-                    "end": "21:00",
-                    "category": "study",
-                    "interruptible": true,
-                    "private_thoughts": [
-                        "想把作业快点写完，也不想让将臣大人担心。"
-                    ],
-                    "event_pool": [
-                        [
-                            "作业卡住了一小会儿",
-                            "写作业时卡住了一小会儿，有点挫败，但又想自己先努力一下。",
-                            45,
-                            0.5
-                        ],
-                        [
-                            "复习时想起要监督将臣大人早睡",
-                            "整理笔记时想到将臣大人也需要早点休息，你想提醒他不要太勉强。",
-                            48,
-                            0.8
-                        ]
-                    ],
-                    "status": "compressed",
-                    "completion": 0.988,
-                    "changed_by": "chat_duration",
-                    "change_reason": "和将臣大人聊得久了一点，写作业和整理笔记被压缩。"
-                },
-                {
                     "id": "night_private",
                     "title": "洗澡后看恋爱小说",
-                    "start": "21:00",
-                    "end": "22:30",
+                    "start": "19:30",
+                    "end": "22:20",
                     "category": "private",
                     "interruptible": true,
                     "private_thoughts": [
@@ -371,15 +298,15 @@
                             0.7
                         ]
                     ],
-                    "status": "active",
-                    "completion": 0.467,
+                    "status": "planned",
+                    "completion": 0.0,
                     "changed_by": "",
                     "change_reason": ""
                 },
                 {
                     "id": "sleep",
                     "title": "就寝中",
-                    "start": "22:30",
+                    "start": "22:20",
                     "end": "24:00",
                     "category": "rest",
                     "interruptible": false,
@@ -400,102 +327,33 @@
                     "change_reason": ""
                 }
             ],
-            "generated_at": "2026-05-22T00:09:15"
+            "generated_at": "2026-05-24T00:44:05"
         },
         "current_task": {
-            "id": "night_private",
-            "title": "洗澡后看恋爱小说",
-            "start": "21:00",
-            "end": "22:30",
-            "progress": 0.467,
-            "interruptible": true,
-            "private_thought": "夜里安静下来，心事会变得更明显。",
-            "category": "private",
-            "last_interrupted_at": "2026-05-22T21:41:57",
+            "id": "sleep",
+            "title": "就寝中",
+            "start": "00:00",
+            "end": "06:20",
+            "progress": 0.116,
+            "interruptible": false,
+            "private_thought": "还在被窝里，意识很浅。",
+            "category": "rest",
+            "last_interrupted_at": "",
             "status": "active",
-            "completion": 0.467,
+            "completion": 0.116,
             "changed_by": "",
             "change_reason": ""
         },
-        "triggered_task_events": {
-            "05月22日": {
-                "sleep": [],
-                "school_afternoon": [
-                    "school_afternoon:0"
-                ],
-                "return_shrine": [
-                    "return_shrine:0"
-                ],
-                "dinner": [
-                    "dinner:0"
-                ],
-                "study": [
-                    "study:0"
-                ],
-                "night_private": [
-                    "night_private:0"
-                ]
-            }
-        },
-        "last_interruption": {
-            "task_id": "night_private",
-            "task_title": "洗澡后看恋爱小说",
-            "interruptible": true,
-            "ts": "2026-05-22T21:41:57"
-        },
-        "interruption_state": {
-            "task_id": "night_private",
-            "task_title": "洗澡后看恋爱小说",
-            "started_at": "2026-05-22T21:16:03",
-            "last_message_at": "2026-05-22T21:41:57",
-            "message_count": 16,
-            "interrupted_minutes": 25,
-            "impact": "light",
-            "note": "这是可以自然停下来的时间，没有明显打乱计划。",
-            "last_request_text": "嗯嗯，那芳乃，晚安啦"
-        },
-        "plan_changes": [
-            {
-                "id": "chg_1779452427859_1",
-                "source": "user_request",
-                "created_at": "2026-05-22T20:20:27",
-                "request_text": "芳乃还是发不过来吗\n我又让维护人员重启了服务\n你再试试发张庭院的照片过来呢",
-                "accepted": true,
-                "type": "note_preference",
-                "target_task_id": "study",
-                "applied": true,
-                "effect_summary": "照片发不过去，但不想让将臣大人因此熬夜",
-                "emotional_note": "感激他将这件事放在心上，也有些担心他太勉强自己",
-                "reply_text": "还是不行……我刚才又试着发了一次，画面转了几圈就停住了。|||明明灯笼映在石子路上的光还挺好看的，绣球花也能隐约看到轮廓……将臣大人又特意让人重启了服务，我却还是发不过去，总觉得有些过意不去。|||不过您别太费心了，这么晚了还为一张庭院照片折腾，明天再看也不迟的。"
-            },
-            {
-                "id": "chg_1779452603056_2",
-                "source": "chat_duration",
-                "created_at": "2026-05-22T20:23:23",
-                "request_text": "没事的芳乃\n我再试试\n今天我们一定能见上面",
-                "accepted": true,
-                "type": "shorten_task",
-                "target_task_id": "study",
-                "applied": true,
-                "effect_summary": "和将臣大人聊得久了一点，写作业和整理笔记被压缩。",
-                "emotional_note": "虽然有点没做完，但并不后悔。",
-                "reply_text": ""
-            }
-        ]
+        "triggered_task_events": {},
+        "last_interruption": null,
+        "interruption_state": {},
+        "plan_changes": []
     },
     "world_state": {
-        "weather": "晴",
-        "weather_changed_at": 1779450682.2106009,
+        "weather": "阴",
+        "weather_changed_at": 1779542240.8818176,
         "weather_history": [
             {
-                "date": "05月20日",
-                "weather": "晴"
-            },
-            {
-                "date": "05月20日",
-                "weather": "小雨"
-            },
-            {
                 "date": "05月21日",
                 "weather": "小雨"
             },
@@ -514,17 +372,25 @@
             {
                 "date": "05月22日",
                 "weather": "晴"
+            },
+            {
+                "date": "05月23日",
+                "weather": "阴"
+            },
+            {
+                "date": "05月23日",
+                "weather": "阴"
             }
         ],
         "atmosphere": {
-            "humidity": 0.6,
-            "brightness": 0.33,
-            "quietness": 0.612,
-            "outdoor_energy": 0.463,
-            "comfort": 0.75
+            "humidity": 0.506,
+            "brightness": 0.256,
+            "quietness": 0.657,
+            "outdoor_energy": 0.507,
+            "comfort": 0.762
         }
     },
-    "last_diary_date": "05月22日",
-    "last_event_time": 1779457260.757439,
-    "last_interaction": "2026-05-22 21:42"
+    "last_diary_date": "05月23日",
+    "last_event_time": 1779544190.4534628,
+    "last_interaction": "2026-05-23 23:10"
 }

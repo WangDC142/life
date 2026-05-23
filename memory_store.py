@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import uuid
 from datetime import datetime, timedelta
 
 from ai_client import call_ai
@@ -34,6 +35,7 @@ def _default_memory():
         "profile_memories": [],
         "inner_goals": [],
         "pending_messages": [],
+        "image_jobs": [],
         "self_memories": [],
         "_pending_events": [],
         "life_state": {},
@@ -175,6 +177,7 @@ def _load_split_memory():
         "last_event_time": life.get("last_event_time"),
         "last_interaction": life.get("last_interaction", memory["last_interaction"]),
         "pending_messages": delivery.get("pending_messages", []),
+        "image_jobs": delivery.get("image_jobs", []),
     })
     if _legacy_memory_is_newer():
         memory = _merge_legacy_memory(memory)
@@ -214,6 +217,7 @@ def _write_split_memory(memory):
     }
     delivery = {
         "pending_messages": memory.get("pending_messages", []),
+        "image_jobs": memory.get("image_jobs", []),
     }
     _write_json(_memory_path(MEMORY_PROFILE_FILE), profile)
     _write_json(_memory_path(MEMORY_CONVERSATION_FILE), conversation)
@@ -228,7 +232,7 @@ def load_data(engine):
     memory = _load_split_memory() if _split_storage_exists() else _load_legacy_memory()
 
     needs_save = False
-    for key in ["user_facts", "profile_memories", "daily_memories", "inner_goals", "pending_messages", "self_memories", "_pending_events"]:
+    for key in ["user_facts", "profile_memories", "daily_memories", "inner_goals", "pending_messages", "image_jobs", "self_memories", "_pending_events"]:
         if key not in memory:
             memory[key] = []
             needs_save = True
@@ -342,9 +346,19 @@ def save_data(ctx, stats, summaries):
     ctx.memory.update(data)
     _write_split_memory(ctx.memory)
 
-def save_memory(ctx, user_text, assistant_text, assistant_image="", assistant_media_type="image", image_caption=""):
+def save_memory(
+    ctx,
+    user_text,
+    assistant_text,
+    assistant_image="",
+    assistant_media_type="image",
+    image_caption="",
+    image_status="",
+    image_job_id="",
+):
     """Save one raw conversation turn for readable history and retrieval."""
     turn = {
+        "id": f"turn_{uuid.uuid4().hex[:12]}",
         "ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
         "user": (user_text or "").strip(),
         "assistant": (assistant_text or "").strip(),
@@ -352,9 +366,36 @@ def save_memory(ctx, user_text, assistant_text, assistant_image="", assistant_me
     if assistant_image:
         turn["image"] = assistant_image
         turn["media_type"] = assistant_media_type or "image"
-        turn["image_caption"] = image_caption or "发送了一张照片"
+    if image_caption:
+        turn["image_caption"] = image_caption
+    elif assistant_image:
+        turn["image_caption"] = "发送了一张照片"
+    if image_status:
+        turn["image_status"] = image_status
+    if image_job_id:
+        turn["image_job_id"] = image_job_id
     ctx.memory["summaries"].append(turn)
     ctx.memory["summaries"] = ctx.memory["summaries"][-SUMMARY_LIMIT:]
+    return turn["id"]
+
+
+def update_turn_image(ctx, turn_id, *, image="", media_type="image", image_caption="", image_status="", image_job_id=""):
+    if not turn_id:
+        return False
+    for turn in ctx.memory.get("summaries", []):
+        if not isinstance(turn, dict) or turn.get("id") != turn_id:
+            continue
+        if image:
+            turn["image"] = image
+            turn["media_type"] = media_type or "image"
+        if image_caption:
+            turn["image_caption"] = image_caption
+        if image_status:
+            turn["image_status"] = image_status
+        if image_job_id:
+            turn["image_job_id"] = image_job_id
+        return True
+    return False
 
 
 def _summary_day_key(entry):

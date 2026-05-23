@@ -1,3 +1,31 @@
 {
-    "pending_messages": []
+    "pending_messages": [],
+    "image_jobs": [
+        {
+            "id": "img_9b44ae3212d344ff",
+            "task_id": "img_9b44ae3212d344ff",
+            "source": "proactive",
+            "turn_id": "turn_52ed6c3091c3",
+            "caption": "发送了一张生活照片",
+            "status": "ready",
+            "created_at": "2026-05-23T21:15:20",
+            "updated_at": "2026-05-23T21:16:22",
+            "error": "",
+            "image": "/generated_images/yoshino_20260523_211622_901255.png",
+            "media_type": "image"
+        },
+        {
+            "id": "img_a5db8da976de4618",
+            "task_id": "img_a5db8da976de4618",
+            "source": "chat",
+            "turn_id": "turn_e01736a605e7",
+            "caption": "发送了一张照片：庭院",
+            "status": "ready",
+            "created_at": "2026-05-23T16:42:58",
+            "updated_at": "2026-05-23T16:44:00",
+            "error": "",
+            "image": "/generated_images/yoshino_20260523_164400_893699.png",
+            "media_type": "image"
+        }
+    ]
 }

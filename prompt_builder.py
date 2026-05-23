@@ -1,13 +1,13 @@
 import time
+from datetime import datetime
 
 from life_engine import get_game_time, time_of_day
-from memory_quality import active_profile_texts, profile_entries
-from memory_search import conversation_text, semantic_search
+from memory_search import conversation_text
 from social import fetch_topic_detail, get_social_items
 
-RECENT_CHAT_TURNS = 8
+RECENT_CHAT_TURNS = 12
+RECENT_CHAT_WINDOW_MINUTES = 60
 PROACTIVE_RECENT_TURNS = 5
-RELATED_MEMORY_LIMIT = 6
 
 def _atmosphere_text(eng):
     """生成氛围描述——只输出中文短句，不输出数字"""
@@ -43,29 +43,14 @@ def build_proactive_context(ctx, event_desc, ai_prompt, limit=5):
     """Build read-only context for proactive messages."""
     ctx.engine.ensure_daily_plan()
     ctx.engine._select_current_task()
-    query = "\n".join([
-        event_desc or "",
-        ai_prompt or "",
-        ctx.engine.task_context_text(),
-    ])
     summaries = ctx.memory.get("summaries", [])
-    recent_turns = summaries[-PROACTIVE_RECENT_TURNS:]
-    older_summaries = summaries[:-PROACTIVE_RECENT_TURNS]
-    daily = ctx.memory.get("daily_memories", [])
-    self_entries = ctx.memory.get("self_memories", [])
+    recent_turns, _ = _split_recent_continuous_turns(summaries, limit=PROACTIVE_RECENT_TURNS)
     recent_text = _recent_conversation_text(recent_turns, limit=PROACTIVE_RECENT_TURNS)
-    relevant = semantic_search(query, summaries=older_summaries, daily=daily, self_entries=self_entries, top_n=limit)
 
     lines = []
     if recent_text:
         lines.append("【刚刚的连续对话】")
         lines.append(recent_text)
-    if relevant:
-        lines.append("【相关记忆】")
-    for item in relevant[:limit]:
-        text = item.get("text", "")
-        if text:
-            lines.append(f"- {text}")
     return "\n".join(lines) if lines else "没有明显相关的最近对话。"
 
 
@@ -78,41 +63,45 @@ def _recent_conversation_text(entries, limit=10):
     return "\n".join(lines)
 
 
+def _split_recent_continuous_turns(entries, now=None, limit=RECENT_CHAT_TURNS, window_minutes=RECENT_CHAT_WINDOW_MINUTES):
+    """Only same-day turns inside a short window count as continuous conversation."""
+    now = now or datetime.now()
+    recent = []
+    recent_indexes = set()
+    cutoff_seconds = window_minutes * 60
+    for idx in range(len(entries) - 1, -1, -1):
+        entry = entries[idx]
+        if not isinstance(entry, dict):
+            continue
+        ts = entry.get("ts")
+        if not ts:
+            continue
+        try:
+            entry_time = datetime.strptime(ts, "%Y-%m-%dT%H:%M:%S")
+        except ValueError:
+            continue
+        age_seconds = (now - entry_time).total_seconds()
+        if entry_time.date() != now.date() or age_seconds < 0 or age_seconds > cutoff_seconds:
+            continue
+        recent.append(entry)
+        recent_indexes.add(idx)
+        if len(recent) >= limit:
+            break
+    recent.reverse()
+    older = [entry for idx, entry in enumerate(entries) if idx not in recent_indexes]
+    return recent, older
+
+
 def build_system_prompt(ctx, user_query=None, image_description=None):
     ctx.engine.ensure_daily_plan()
     ctx.engine._select_current_task()
     _, game_hour, _, time_str = get_game_time()
     tod = time_of_day(game_hour)
 
-    # 最近连续对话固定进入 prompt，语义检索只补充更早的相关记忆。
+    # Only truly recent same-day turns are treated as "continuous conversation".
     summaries = ctx.memory.get("summaries", [])
-    recent_summaries = summaries[-RECENT_CHAT_TURNS:]
-    older_summaries = summaries[:-RECENT_CHAT_TURNS]
-    relationship_entries = active_profile_texts(ctx.memory, "relationship_progress", limit=8)
-    pending_entries = [
-        e for e in profile_entries(ctx.memory, status="pending", limit=8)
-        if e.get("type") in ("user_fact", "preference", "uncertain")
-    ]
-    relationship_text = "\n".join(f"- {t}" for t in relationship_entries) if relationship_entries else "（还没有明确的关系进展）"
-    pending_text = "\n".join(
-        f"- {e.get('text')}（置信度 {e.get('confidence', 0):.2f}，不要当成确定事实）"
-        for e in pending_entries
-    ) if pending_entries else "（没有待确认的信息）"
-    daily = ctx.memory.get("daily_memories", [])
-    self_entries = ctx.memory.get("self_memories", [])
+    recent_summaries, _ = _split_recent_continuous_turns(summaries)
     recent_chat_text = _recent_conversation_text(recent_summaries, limit=RECENT_CHAT_TURNS)
-    if user_query and (older_summaries or daily or self_entries):
-        relevant = semantic_search(user_query, summaries=older_summaries, daily=daily, self_entries=self_entries, top_n=RELATED_MEMORY_LIMIT)
-        related_memory_text = "\n".join(r["text"] for r in relevant) if relevant else "（没有检索到额外相关记忆）"
-    else:
-        related_memory_text = "（没有额外相关记忆）"
-
-    # 自我记忆（最近的生活片段，不参与语义检索时直接取最近 5 条）
-    recent_self = self_entries[-5:]
-    self_text = "\n".join(e["text"] for e in recent_self) if recent_self else "（今天还没有特别的事）"
-    facts = active_profile_texts(ctx.memory, "user_fact", limit=20) or ctx.memory.get("user_facts", [])
-    facts_text = "\n".join(f"- {f}" for f in facts[-20:]) if facts else "（你还不太了解将臣大人的事）"
-    daily_text = daily[-1]["text"] if (daily and not user_query) else "（长期记忆按相关性检索，不常驻展开）"
 
     # 热搜/话题内容（按需加载详情）
     social_items = get_social_items(2)
@@ -166,34 +155,13 @@ def build_system_prompt(ctx, user_query=None, image_description=None):
 """
 
     return f"""{ctx.persona}
-【关于将臣大人，你所知道的】:
-{facts_text}
-【关系进展】
-{relationship_text}
-【待确认的信息（不要当成确定事实）】
-{pending_text}
-【记忆写入规则】默认不要写 memory_updates，除非这轮里将臣大人明确说出了稳定、长期、以后还应该记得的信息。普通关心、普通调情、芳乃自己的心情、一次性天气/课程/日常状态、你对关系的推断都不要写入。需要写时最多一条，只能写 user_fact、preference 或 relationship_progress；必须有来自将臣大人原话的依据。不要写 emotional_event，不要把芳乃自己的想象或误会写成画像记忆。
 【心中在意的事】:
 {goals_text}
-【自己今天的生活】:
-{self_text}
 【刚刚的连续对话】
 {recent_chat_text if recent_chat_text else "（刚刚还没有连续对话）"}
-【相关记忆】
-{related_memory_text}
-【过往的日子】
-{daily_text}
 【刚才刷到的热搜和话题】:
 {social_text}
 {image_section}【此刻】: {get_game_time()[0]} {tod} {time_str} · {_atmosphere_text(ctx.engine)} · 距上次对话：{gap_text}
 【正在经历的生活】: {ctx.engine.task_context_text()}
 【状态】: 心情 {ctx.engine.mood}({ctx.engine.mood_counter}) · 压力 {ctx.engine.stress} · 精力 {ctx.engine.energy} · 寂寞感 {ctx.engine.loneliness}
-【本轮表达校准】
-自然接话，优先推进当前话题。不要反复说“请忘掉/当作没听到/我什么都没说/真是不知廉耻”，不要靠自我否定表现害羞；如果将臣大人在表达亲近、想念或一起做某件事的愿望，要把这份亲近接住，可以害羞、嘴硬，但要流露一点期待和依赖。
-如果将臣大人纠正你，例如说“不是”“我说的是我自己”“你理解错了”“我没说过”“不是这个意思”，必须以他的纠正为准，先简短承认自己误会了，再回到他的真实状态或话题。不要把纠正解释成“您故意捉弄”“您没说清楚”“让我上当”，也不要为了维护刚才的回复继续争辩。
-【计划变更规则】
-如果将臣大人明确要求你改变今天的生活安排，而你在回复里答应、折中或拒绝，请在 JSON 中额外包含 plan_update 字段。
-plan_update 格式：{{"type":"none|skip_task|shorten_task|delay_task|replace_task|note_preference","accepted":true/false,"target_task_id":"任务id或current","replacement_title":"可选","reason":"原因","emotional_note":"你的心情"}}
-如果没有计划变更，plan_update 必须是 {{"type":"none","accepted":false}}。
-不要口头答应一件会改变今天安排的事却不给出 plan_update；如果是上课、考试、睡眠等不能随便取消的事，请 accepted=false 或给出折中方案。
 """

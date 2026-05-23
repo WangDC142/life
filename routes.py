@@ -8,9 +8,10 @@ from flask import jsonify, request, send_from_directory
 from ai_client import call_ai, describe_media
 from config import IMAGE_OUTPUT_DIR
 from image_service import (
-    generate_yoshino_photo,
+    harvest_image_jobs,
     proactive_event_wants_photo,
     reply_allows_photo,
+    submit_yoshino_photo_task,
     wants_photo,
 )
 from life_engine import MOOD_DYNAMICS, get_game_time, time_of_day
@@ -21,6 +22,7 @@ from memory_store import (
     handle_memory_updates,
     save_data,
     save_memory,
+    update_turn_image,
     write_diary,
 )
 from prompt_builder import build_proactive_context, build_system_prompt
@@ -34,6 +36,81 @@ def register_routes(app, ctx):
     @app.route(f'/{IMAGE_OUTPUT_DIR}/<path:filename>')
     def generated_image(filename):
         return send_from_directory(IMAGE_OUTPUT_DIR, filename)
+
+    def harvest_ready_images(game_day=None, time_str=None):
+        if not ctx.image_lock.acquire(blocking=False):
+            return []
+        try:
+            before = ctx.memory.get("image_jobs", [])
+            before_snapshot = repr(before)
+            completed, jobs = harvest_image_jobs(before)
+            ctx.memory["image_jobs"] = jobs
+            deliveries = []
+            for item in completed:
+                update_turn_image(
+                    ctx,
+                    item.get("turn_id", ""),
+                    image=item.get("image", ""),
+                    media_type=item.get("media_type", "image"),
+                    image_caption=item.get("caption", ""),
+                    image_status="ready",
+                    image_job_id=item.get("job_id", ""),
+                )
+                msg_id = f"{int(time.time() * 1000)}_{item.get('job_id', '')}"
+                delivery = {
+                    "id": msg_id,
+                    "text": "",
+                    "image": item.get("image", ""),
+                    "media_type": item.get("media_type", "image"),
+                    "image_caption": item.get("caption", ""),
+                    "game_day": game_day or get_game_time()[0],
+                    "game_time": time_str or get_game_time()[3],
+                }
+                ctx.memory["pending_messages"].append(delivery)
+                deliveries.append(delivery)
+            for job in jobs:
+                if isinstance(job, dict) and job.get("status") == "failed":
+                    update_turn_image(
+                        ctx,
+                        job.get("turn_id", ""),
+                        image_status="failed",
+                        image_job_id=job.get("id", ""),
+                    )
+            if completed or repr(jobs) != before_snapshot:
+                ctx.memory["pending_messages"] = ctx.memory["pending_messages"][-5:]
+                save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["summaries"])
+            return deliveries
+        except Exception as exc:
+            print(f"[ImageAPI] harvest failed: {exc}")
+            return []
+        finally:
+            ctx.image_lock.release()
+
+    def submit_photo_job(source, turn_id="", user_text="", event_desc="", reply=""):
+        try:
+            job = submit_yoshino_photo_task(
+                ctx,
+                source=source,
+                turn_id=turn_id,
+                user_text=user_text,
+                event_desc=event_desc,
+                reply=reply,
+            )
+        except Exception as exc:
+            print(f"[ImageAPI] submit failed: {exc}")
+            update_turn_image(ctx, turn_id, image_status="failed")
+            return None
+        with ctx.image_lock:
+            ctx.memory.setdefault("image_jobs", []).append(job)
+            ctx.memory["image_jobs"] = ctx.memory["image_jobs"][-20:]
+            update_turn_image(
+                ctx,
+                turn_id,
+                image_caption=job.get("caption", ""),
+                image_status="pending",
+                image_job_id=job.get("id", ""),
+            )
+        return job
 
     @app.route('/api/chat', methods=['POST'])
     def chat():
@@ -64,18 +141,34 @@ def register_routes(app, ctx):
         res = call_ai(messages, endpoint="chat")
 
         if not res:
+            if not image_b64 and wants_photo(user_msg):
+                reply = "信号刚才抖了一下，不过照片这件事我记下了。那我先试着拍庭院，拍好了再发给您。"
+                ctx.engine.loneliness = max(5, ctx.engine.loneliness - 15)
+                ctx.engine.last_contact = time.time()
+                ctx.memory["pending_messages"] = []
+                turn_id = save_memory(ctx, user_msg, reply)
+                job = submit_photo_job("chat_fallback", turn_id=turn_id, user_text=user_msg, reply=reply)
+                image_pending = bool(job)
+                save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["summaries"])
+                return jsonify({
+                    "reply": reply,
+                    "image": "",
+                    "media_type": "image",
+                    "image_pending": image_pending,
+                    "stats": stats_dict(),
+                    "mood": ctx.engine.mood,
+                    "activity": ctx.engine.activity,
+                    "game_time": get_game_time()[3],
+                    "game_day": get_game_time()[0],
+                    "time_desc": time_of_day(get_game_time()[1])
+                })
             return jsonify({"reply": "（信号好像断了...）", "stats": stats_dict()})
 
         apply_emotional_inertia(res.get("new_stress", ctx.engine.stress), res.get("mood", ctx.engine.mood))
         ctx.engine.energy = clamp(res.get("new_energy", ctx.engine.energy))
         reply = res.get("message_to_user", "...")
         ctx.engine.apply_plan_update(res.get("plan_update"), user_msg, reply)
-        photo = None
-        if not image_b64 and wants_photo(user_msg) and reply_allows_photo(reply):
-            try:
-                photo = generate_yoshino_photo(ctx, user_text=user_msg, reply=reply)
-            except Exception as exc:
-                print(f"[ImageAPI] generate failed: {exc}")
+        image_pending = bool(not image_b64 and wants_photo(user_msg) and reply_allows_photo(reply))
 
         # 互动后降低寂寞感
         ctx.engine.loneliness = max(5, ctx.engine.loneliness - 25)
@@ -85,22 +178,23 @@ def register_routes(app, ctx):
         ctx.memory["pending_messages"] = []
 
         # 保存记忆
-        save_memory(
+        turn_id = save_memory(
             ctx,
             user_msg,
             reply,
-            assistant_image=photo.get("image", "") if photo else "",
-            assistant_media_type=photo.get("media_type", "image") if photo else "image",
-            image_caption=photo.get("caption", "") if photo else "",
         )
+        if image_pending:
+            job = submit_photo_job("chat", turn_id=turn_id, user_text=user_msg, reply=reply)
+            image_pending = bool(job)
         handle_memory_updates(ctx, res.get("memory_updates", []), user_msg, reply)
         handle_goal_update(ctx, res.get("goal_update", ""))
         save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["summaries"])
 
         return jsonify({
             "reply": reply,
-            "image": photo.get("image", "") if photo else "",
-            "media_type": photo.get("media_type", "image") if photo else "image",
+            "image": "",
+            "media_type": "image",
+            "image_pending": image_pending,
             "stats": stats_dict(),
             "mood": ctx.engine.mood,
             "activity": ctx.engine.activity,
@@ -148,6 +242,22 @@ def register_routes(app, ctx):
 
         # 每天深夜写日记（21点后，每天一次，用 _pending_events 中的事件）
         game_day, game_hour, _, time_str = get_game_time()
+        ready_images = harvest_ready_images(game_day, time_str)
+        if ready_images:
+            item = ready_images[0]
+            return jsonify({
+                "has_message": True,
+                "reply": item.get("text", ""),
+                "image": item.get("image", ""),
+                "media_type": item.get("media_type", "image"),
+                "msg_id": item.get("id", ""),
+                "stats": stats_dict(),
+                "mood": ctx.engine.mood,
+                "activity": ctx.engine.activity,
+                "game_time": time_str,
+                "game_day": game_day,
+                "time_desc": time_of_day(game_hour)
+            })
         if ctx.ai_lock.acquire(blocking=False):
             try:
                 generate_daily_memory(ctx)
@@ -269,23 +379,15 @@ def register_routes(app, ctx):
             ctx.engine.energy = clamp(res.get("new_energy", ctx.engine.energy))
             reply = res.get("message_to_user", "")
             ctx.engine.apply_plan_update(res.get("plan_update"), event_desc, reply)
-            photo = None
-            if proactive_event_wants_photo(event_desc, ai_prompt) and reply_allows_photo(reply):
-                try:
-                    photo = generate_yoshino_photo(ctx, event_desc=event_desc, reply=reply)
-                except Exception as exc:
-                    print(f"[ImageAPI] proactive generate failed: {exc}")
+            image_pending = bool(proactive_event_wants_photo(event_desc, ai_prompt) and reply_allows_photo(reply))
 
             ctx.engine.loneliness = max(5, ctx.engine.loneliness - 20)
             ctx.engine.last_contact = time.time()
 
-            save_memory(
+            turn_id = save_memory(
                 ctx,
                 "",
                 reply,
-                assistant_image=photo.get("image", "") if photo else "",
-                assistant_media_type=photo.get("media_type", "image") if photo else "image",
-                image_caption=photo.get("caption", "") if photo else "",
             )
             handle_memory_updates(ctx, res.get("memory_updates", []), "", reply)
             handle_goal_update(ctx, res.get("goal_update", ""))
@@ -295,12 +397,15 @@ def register_routes(app, ctx):
             ctx.memory["pending_messages"].append({
                 "id": msg_id,
                 "text": reply,
-                "image": photo.get("image", "") if photo else "",
-                "media_type": photo.get("media_type", "image") if photo else "image",
+                "image": "",
+                "media_type": "image",
                 "event_desc": event_desc,
                 "game_day": game_day,
                 "game_time": time_str
             })
+            if image_pending:
+                job = submit_photo_job("proactive", turn_id=turn_id, event_desc=event_desc, reply=reply)
+                image_pending = bool(job)
             # 只保留最近 5 条未投递
             ctx.memory["pending_messages"] = ctx.memory["pending_messages"][-5:]
             save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["summaries"])
@@ -308,8 +413,9 @@ def register_routes(app, ctx):
             return jsonify({
                 "has_message": True,
                 "reply": reply,
-                "image": photo.get("image", "") if photo else "",
-                "media_type": photo.get("media_type", "image") if photo else "image",
+                "image": "",
+                "media_type": "image",
+                "image_pending": image_pending,
                 "event_desc": event_desc,
                 "msg_id": msg_id,
                 "stats": stats_dict(),
