@@ -1,10 +1,12 @@
 import base64
+import json
 import os
 import re
 import uuid
 from datetime import datetime
 from pathlib import Path
 
+from ai_client import call_ai
 from config import (
     IMAGE_API_BASE_URL,
     IMAGE_API_KEY,
@@ -12,93 +14,133 @@ from config import (
     IMAGE_OUTPUT_DIR,
     IMAGE_SIZE,
     IMAGE_TIMEOUT,
+    PROMPT_DEBUG_LOG,
 )
 from imageapi import ImageAPI, ImageAPIError
+from life_engine import get_game_time, time_of_day
 
 
-PHOTO_REQUEST_PATTERNS = [
-    "想看",
-    "看看",
-    "给我看",
-    "拍给我",
-    "拍一张",
-    "发张",
-    "发一张",
-    "照片",
-    "图片",
-]
-
-PHOTO_SUBJECT_PATTERNS = [
-    "作业",
-    "草稿",
-    "字迹",
-    "笔记",
-    "怎么写",
-    "写得",
-    "写的",
-    "课本",
-    "书桌",
-    "本子",
-    "绣球花",
-    "花",
-    "神社",
-    "庭院",
-    "台阶",
-    "巫女服",
-    "神乐",
-    "夕阳",
-    "天空",
-    "雨",
-    "雨后",
-    "晴天",
-    "穗织",
-    "学校",
-    "教室",
-]
-
-PROACTIVE_PHOTO_PATTERNS = [
-    "绣球花",
-    "神社",
-    "庭院",
-    "巫女服",
-    "神乐",
-    "夕阳",
-    "天空",
-    "雨后",
-    "晴天",
-]
-
-REFUSAL_PATTERNS = ["没办法", "不能", "不方便", "下次", "改天"]
+RESOURCE_DIR = Path("resource")
+REFERENCE_FILES = {
+    "casual": RESOURCE_DIR / "常服三视图.png",
+    "miko": RESOURCE_DIR / "巫女服三视图.png",
+    "shrine": RESOURCE_DIR / "神社.webp",
+}
+REFERENCE_POLICIES = {
+    "none": [],
+    "casual": ["casual"],
+    "miko": ["miko"],
+    "shrine": ["shrine"],
+    "casual_shrine": ["casual", "shrine"],
+    "miko_shrine": ["miko", "shrine"],
+}
+SCENE_TYPES = {"portrait", "daily_object", "scenery", "mood_snapshot"}
 
 
-def wants_photo(user_text):
-    text = user_text or ""
-    return any(p in text for p in PHOTO_REQUEST_PATTERNS) and any(p in text for p in PHOTO_SUBJECT_PATTERNS)
+def judge_yoshino_photo(ctx, *, user_text="", image_description="", event_desc="", ai_prompt="", reply=""):
+    """Ask a focused AI whether Yoshino should generate a 2D-world image."""
+    prompt = _build_image_judge_prompt(
+        ctx,
+        user_text=user_text,
+        image_description=image_description,
+        event_desc=event_desc,
+        ai_prompt=ai_prompt,
+        reply=reply,
+    )
+    try:
+        result = call_ai(
+            [{"role": "user", "content": prompt}],
+            enable_thinking=False,
+            endpoint="image_judge",
+        )
+    except Exception as exc:
+        print(f"[ImageJudge] failed: {exc}")
+        return None
+    return normalize_image_judgement(ctx, result)
 
 
-def proactive_event_wants_photo(event_desc, ai_prompt):
-    text = f"{event_desc or ''}\n{ai_prompt or ''}"
-    return any(p in text for p in PROACTIVE_PHOTO_PATTERNS)
+def normalize_image_judgement(ctx, result):
+    """Normalize image judge JSON; invalid output means no image."""
+    if not isinstance(result, dict):
+        return None
+    should_generate = bool(result.get("should_generate"))
+    scene_type = str(result.get("scene_type") or "mood_snapshot").strip()
+    if scene_type not in SCENE_TYPES:
+        scene_type = "mood_snapshot"
+    subject = _clean_text(result.get("subject"), limit=120)
+    prompt_intent = _clean_text(result.get("prompt_intent"), limit=180)
+    reason = _clean_text(result.get("reason"), limit=160)
+    caption = _clean_text(result.get("caption"), limit=60)
+    policy = _normalize_reference_policy(result.get("reference_policy"))
+
+    if should_generate:
+        source_text = "\n".join([subject, prompt_intent, reason, _current_task_title(ctx)])
+        policy = _auto_reference_policy(ctx, policy, source_text, scene_type)
+        if not caption:
+            caption = build_photo_caption(subject or prompt_intent or reason)
+
+    return {
+        "should_generate": should_generate,
+        "reason": reason,
+        "caption": caption or "发送了一张生活照片",
+        "scene_type": scene_type,
+        "subject": subject,
+        "reference_policy": policy,
+        "prompt_intent": prompt_intent,
+    }
 
 
-def reply_allows_photo(reply):
-    text = reply or ""
-    return not any(p in text for p in REFUSAL_PATTERNS)
+def reference_paths_for_policy(reference_policy):
+    keys = REFERENCE_POLICIES.get(_normalize_reference_policy(reference_policy), [])
+    return [path for key in keys if (path := REFERENCE_FILES.get(key)) and path.exists()]
 
 
 def build_photo_caption(user_text="", event_desc="", reply=""):
     for source in (user_text or "", event_desc or "", reply or ""):
-        subject = _caption_subject(source)
-        if subject:
-            return f"发送了一张照片：{subject}"
+        label = _caption_label(source)
+        if label:
+            return f"发送了一张照片：{label}"
     return "发送了一张生活照片"
 
 
-def generate_yoshino_photo(ctx, *, user_text="", event_desc="", reply=""):
+def generate_yoshino_photo(ctx, *, user_text="", event_desc="", reply="", image_decision=None):
     """Generate a lightweight local photo URL for Yoshino-side messages."""
-    prompt = _build_image_prompt(ctx, user_text=user_text, event_desc=event_desc, reply=reply)
+    prompt = _build_image_prompt(ctx, user_text=user_text, event_desc=event_desc, reply=reply, image_decision=image_decision)
+    prompt_cn = _build_image_prompt_cn(ctx, user_text=user_text, event_desc=event_desc, reply=reply, image_decision=image_decision)
+    reference_policy = _normalize_reference_policy((image_decision or {}).get("reference_policy"))
+    reference_paths = reference_paths_for_policy(reference_policy)
     api = ImageAPI(IMAGE_API_BASE_URL, IMAGE_API_KEY, timeout=IMAGE_TIMEOUT)
-    result = api.generate(prompt, model=IMAGE_MODEL, size=IMAGE_SIZE, response_format="url")
+    mode = "edit" if reference_paths else "generate"
+    call_id = f"img_sync_{uuid.uuid4().hex[:16]}"
+    try:
+        if reference_paths:
+            result = api.edit(reference_paths, prompt, model=IMAGE_MODEL, size=IMAGE_SIZE, response_format="url")
+        else:
+            result = api.generate(prompt, model=IMAGE_MODEL, size=IMAGE_SIZE, response_format="url")
+        _write_image_prompt_debug(
+            call_id=call_id,
+            source="sync",
+            mode=mode,
+            prompt=prompt,
+            prompt_cn=prompt_cn,
+            image_decision=image_decision,
+            reference_policy=reference_policy,
+            reference_paths=reference_paths,
+            result=result,
+        )
+    except Exception as exc:
+        _write_image_prompt_debug(
+            call_id=call_id,
+            source="sync",
+            mode=mode,
+            prompt=prompt,
+            prompt_cn=prompt_cn,
+            image_decision=image_decision,
+            reference_policy=reference_policy,
+            reference_paths=reference_paths,
+            error=exc,
+        )
+        raise
     image_url = _extract_image_url(result)
     if not image_url:
         b64 = _extract_b64(result)
@@ -110,17 +152,52 @@ def generate_yoshino_photo(ctx, *, user_text="", event_desc="", reply=""):
     return {
         "image": f"/{IMAGE_OUTPUT_DIR}/{path.name}",
         "media_type": "image",
-        "caption": build_photo_caption(user_text=user_text, event_desc=event_desc, reply=reply),
+        "caption": (image_decision or {}).get("caption") or build_photo_caption(user_text=user_text, event_desc=event_desc, reply=reply),
+        "mode": mode,
+        "reference_policy": reference_policy,
     }
 
 
-def submit_yoshino_photo_task(ctx, *, source, turn_id="", user_text="", event_desc="", reply=""):
+def submit_yoshino_photo_task(ctx, *, source, turn_id="", user_text="", event_desc="", reply="", image_decision=None):
     """Submit an async Yoshino photo task and return local job metadata."""
-    prompt = _build_image_prompt(ctx, user_text=user_text, event_desc=event_desc, reply=reply)
-    caption = build_photo_caption(user_text=user_text, event_desc=event_desc, reply=reply)
+    prompt = _build_image_prompt(ctx, user_text=user_text, event_desc=event_desc, reply=reply, image_decision=image_decision)
+    prompt_cn = _build_image_prompt_cn(ctx, user_text=user_text, event_desc=event_desc, reply=reply, image_decision=image_decision)
+    decision = image_decision or {}
+    caption = decision.get("caption") or build_photo_caption(user_text=user_text, event_desc=event_desc, reply=reply)
+    reference_policy = _normalize_reference_policy(decision.get("reference_policy"))
+    reference_paths = reference_paths_for_policy(reference_policy)
     job_id = f"img_{uuid.uuid4().hex[:16]}"
     api = ImageAPI(IMAGE_API_BASE_URL, IMAGE_API_KEY, timeout=IMAGE_TIMEOUT)
-    result = api.create_generation_task(job_id, prompt, model=IMAGE_MODEL, size=IMAGE_SIZE)
+    mode = "edit" if reference_paths else "generate"
+    try:
+        if reference_paths:
+            result = api.create_edit_task(job_id, reference_paths, prompt, model=IMAGE_MODEL, size=IMAGE_SIZE)
+        else:
+            result = api.create_generation_task(job_id, prompt, model=IMAGE_MODEL, size=IMAGE_SIZE)
+        _write_image_prompt_debug(
+            call_id=job_id,
+            source=source or "chat",
+            mode=mode,
+            prompt=prompt,
+            prompt_cn=prompt_cn,
+            image_decision=decision,
+            reference_policy=reference_policy,
+            reference_paths=reference_paths,
+            result=result,
+        )
+    except Exception as exc:
+        _write_image_prompt_debug(
+            call_id=job_id,
+            source=source or "chat",
+            mode=mode,
+            prompt=prompt,
+            prompt_cn=prompt_cn,
+            image_decision=decision,
+            reference_policy=reference_policy,
+            reference_paths=reference_paths,
+            error=exc,
+        )
+        raise
     now = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
     return {
         "id": job_id,
@@ -128,6 +205,12 @@ def submit_yoshino_photo_task(ctx, *, source, turn_id="", user_text="", event_de
         "source": source or "chat",
         "turn_id": turn_id or "",
         "caption": caption,
+        "mode": mode,
+        "reference_policy": reference_policy,
+        "references": [str(path) for path in reference_paths],
+        "scene_type": decision.get("scene_type", ""),
+        "subject": decision.get("subject", ""),
+        "prompt_intent": decision.get("prompt_intent", ""),
         "status": str(result.get("status") or "queued") if isinstance(result, dict) else "queued",
         "created_at": now,
         "updated_at": now,
@@ -185,6 +268,10 @@ def harvest_image_jobs(image_jobs):
                     "media_type": "image",
                     "caption": job.get("caption", ""),
                     "source": job.get("source", ""),
+                    "mode": job.get("mode", ""),
+                    "reference_policy": job.get("reference_policy", ""),
+                    "created_at": job.get("created_at", ""),
+                    "updated_at": now,
                 })
             except Exception as exc:
                 job.update({"status": "failed", "updated_at": now, "error": str(exc)})
@@ -207,55 +294,146 @@ def harvest_image_jobs(image_jobs):
     return completed, compact + terminal
 
 
-def _build_image_prompt(ctx, *, user_text="", event_desc="", reply=""):
+def _build_image_judge_prompt(ctx, *, user_text="", image_description="", event_desc="", ai_prompt="", reply=""):
+    ctx.engine.ensure_daily_plan()
+    ctx.engine._select_current_task()
+    game_day, game_hour, _, time_str = _safe_game_time()
+    task_title = _current_task_title(ctx)
+    weather = getattr(ctx.engine.weather_engine, "current", "")
+    return (
+        "你是芳乃聊天系统中的独立生图判断 AI。你的任务不是扮演芳乃，而是判断此刻芳乃是否应该从她的二次元世界发来一张图。\n"
+        "只在图像能自然延续聊天、兑现用户请求、或让主动生活事件更有现场感时 should_generate=true。"
+        "如果芳乃回复中拒绝、推迟、不方便，或画面会打断当前情绪，则 should_generate=false。"
+        "用户发来的三次元图片/视频只是上下文，不要硬性禁止生图，也不要把用户图片当作芳乃世界的画面。\n"
+        "可用参考资源：casual=芳乃常服三视图，miko=芳乃巫女服三视图，shrine=神社场景。"
+        "reference_policy 只能是 none/casual/miko/shrine/casual_shrine/miko_shrine。"
+        "scene_type 只能是 portrait/daily_object/scenery/mood_snapshot。"
+        "按日程自动倾向：神社、神乐、清扫、仪式、巫女相关用 miko；学校、放学路、日常、室内、普通聊天用 casual；神社庭院/建筑/台阶/背景加入 shrine。"
+        "subject 和 prompt_intent 要写成具体、可绘制的中文图像描述；caption 也写中文。"
+        "prompt_intent 必须保留用户/芳乃话语中的关键视觉细节，例如服装、发型状态、姿势、地点、表情、光线和氛围，不能泛化成“quiet moment”。"
+        "不是所有图片都要芳乃本人出镜；根据场景判断。\n"
+        "严格输出 JSON，字段为："
+        "{\"should_generate\":false,\"reason\":\"\",\"caption\":\"\",\"scene_type\":\"mood_snapshot\","
+        "\"subject\":\"\",\"reference_policy\":\"none\",\"prompt_intent\":\"\"}。\n\n"
+        f"当前时间：{game_day} {time_of_day_label(game_hour)} {time_str}\n"
+        f"当前任务：{task_title}\n"
+        f"天气：{weather}\n"
+        f"用户消息：{user_text or '（无）'}\n"
+        f"用户媒体描述：{image_description or '（无）'}\n"
+        f"主动事件：{event_desc or '（无）'}\n"
+        f"主动事件提示：{ai_prompt or '（无）'}\n"
+        f"芳乃刚刚实际回复：{reply or '（无）'}"
+    )
+
+
+def _image_prompt_parts(ctx, *, user_text="", event_desc="", reply="", image_decision=None):
     ctx.engine.ensure_daily_plan()
     ctx.engine._select_current_task()
     weather = ctx.engine.weather_engine.current
     task_title = _current_task_title(ctx)
     source = "\n".join([user_text or "", event_desc or "", reply or "", task_title])
-    subject = _infer_subject(source)
+    decision = image_decision or {}
+    subject = decision.get("subject") or _fallback_subject(source)
+    scene_type = decision.get("scene_type") or "mood_snapshot"
+    prompt_intent = decision.get("prompt_intent") or _short_intent(user_text=user_text, event_desc=event_desc, reply=reply)
+    reference_policy = _normalize_reference_policy(decision.get("reference_policy"))
     light = _light_hint(source, task_title)
-    intent = _short_intent(user_text=user_text, event_desc=event_desc, reply=reply)
+    composition = _composition_instruction(scene_type, reference_policy)
+    reference_note = _reference_prompt_note(reference_policy)
+    intent_prompt = _image_text(prompt_intent)
+    subject_prompt = _image_text(subject)
+    return {
+        "weather": weather,
+        "task_title": task_title,
+        "scene_type": scene_type,
+        "subject": subject_prompt,
+        "intent": intent_prompt,
+        "reference_policy": reference_policy,
+        "light": light,
+        "composition": composition,
+        "reference_note": reference_note,
+    }
+
+
+def _build_image_prompt_cn(ctx, *, user_text="", event_desc="", reply="", image_decision=None):
+    parts = _image_prompt_parts(ctx, user_text=user_text, event_desc=event_desc, reply=reply, image_decision=image_decision)
     return (
-        "Japanese visual novel CG style, anime world slice-of-life snapshot. "
-        "This should feel like a casual photo Yoshino Asatake takes in Hoori and sends to her lover, "
-        "but rendered as a clean 2D anime / romance visual novel scene, not a real-world photograph. "
-        f"Main subject: {_to_image_english(subject)}. "
-        f"Setting: Hoori shrine town, weather: {_to_image_english(str(weather))}, light and mood: {_to_image_english(light)}. "
-        f"Current life context: {_to_image_english(task_title)}. "
-        f"Emotional intent of the photo: {_to_image_english(intent)}. "
-        "Use transparent spring colors, clean line art, soft lighting, gentle everyday composition, "
-        "like a dating visual novel background CG or event CG. "
-        "Shrine buildings, wooden corridors, stone steps, courtyards, classrooms, notebooks, flowers, "
-        "and small traces of daily life are welcome when relevant. "
-        "No photorealistic human, no 3D render, no western cartoon style, no poster design. "
-        "No readable text, no watermark, no chat UI, no AI artifacts."
+        "请生成一张日系恋爱视觉小说风格的二次元 CG 插画。"
+        "这张图来自芳乃所在的穗织世界，像朝武芳乃自然发给将臣大人的生活片段，"
+        "不是现实摄影，也不是社交媒体海报。\n"
+        f"【画面主体】{parts['subject']}\n"
+        f"【场景类型】{_scene_type_label(parts['scene_type'])}\n"
+        f"【构图要求】{parts['composition']}\n"
+        f"【地点与氛围】穗织镇 / 神社相关生活圈；天气：{str(parts['weather'])}；光线与情绪：{parts['light']}\n"
+        f"【当前生活上下文】{parts['task_title']}\n"
+        f"【必须体现的视觉意图】{parts['intent']}\n"
+        f"【参考图使用】{parts['reference_note']}\n"
+        "【画风】干净的 2D 动画插画，透明清爽的春日色彩，线条细腻，柔和光照，"
+        "构图自然，有恋爱视觉小说背景 CG 或事件 CG 的质感。可以加入与当下场景相关的生活细节。\n"
+        "【芳乃角色要求】如果芳乃出镜，请保持角色一致：娇小的二次元少女，极浅银白色长发，柔和的蓝紫色眼睛，"
+        "表情端庄但带一点害羞和恋人间的亲近感。\n"
+        "【禁止内容】不要真人摄影感，不要 3D 渲染，不要西式卡通，不要海报设计，不要可读文字，"
+        "不要水印，不要聊天界面，不要明显 AI 瑕疵，不要把三视图参考图的排版照搬进画面。"
     )
+
+
+def _build_image_prompt(ctx, *, user_text="", event_desc="", reply="", image_decision=None):
+    return _build_image_prompt_local_en(ctx, user_text=user_text, event_desc=event_desc, reply=reply, image_decision=image_decision)
+
+
+def _build_image_prompt_local_en(ctx, *, user_text="", event_desc="", reply="", image_decision=None):
+    parts = _image_prompt_parts(ctx, user_text=user_text, event_desc=event_desc, reply=reply, image_decision=image_decision)
+    return "\n".join([
+        "Generate a Japanese romance visual novel style 2D anime CG illustration.",
+        "This image comes from Yoshino Asatake's world in Hoori, like a natural private life snapshot she sends to Masomi. It must not look like real photography or a social media poster.",
+        f"[Main subject] {_image_text_en(parts['subject'])}",
+        f"[Scene type] {_scene_type_label_en(parts['scene_type'])}",
+        f"[Composition] {_composition_instruction_en(parts['scene_type'])}",
+        f"[Place and mood] Hoori town / shrine-related everyday life; weather: {_image_text_en(str(parts['weather']))}; lighting and mood: {_image_text_en(parts['light'])}",
+        f"[Current life context] {_image_text_en(parts['task_title'])}",
+        f"[Required visual intent] {_image_text_en(parts['intent'])}",
+        f"[Reference image usage] {_reference_prompt_note_en(parts['reference_policy'])}",
+        "[Art style] Clean 2D anime illustration, clear refreshing spring colors, delicate line art, soft lighting, natural composition, with the feeling of a romance visual novel background CG or event CG. Add small everyday details that fit the scene.",
+        "[Yoshino character requirements] If Yoshino appears, keep her character consistent: a petite anime girl, very pale silver-white long hair, soft blue-purple eyes, a graceful expression with slight shyness and lover-like closeness.",
+        "[Forbidden] No photorealism, no 3D render, no western cartoon style, no poster design, no readable text, no watermark, no chat UI, no obvious AI artifacts, and do not copy the reference sheet layout into the image.",
+    ])
 
 
 def _to_image_english(text):
     """Keep the image API prompt mostly ASCII to avoid shell/API charset pitfalls."""
     text = str(text or "")
     replacements = [
-        ("摊开的作业本和古文笔记，旁边有笔，字迹自然但不要清晰可读", "an open homework notebook and classical literature notes, a pen nearby, natural handwriting but not readable"),
-        ("雨后神社庭院角落的绣球花，花瓣带着水珠", "hydrangeas in a shrine courtyard corner after rain, petals dotted with water drops"),
-        ("晾在神社院子里的巫女服，被阳光晒得干净柔软", "a miko outfit drying in the shrine courtyard, clean and soft in sunlight"),
-        ("神社练舞处的一角，能看出刚练过神乐舞的安静痕迹", "a quiet shrine practice corner with subtle traces of kagura dance practice"),
-        ("穗织傍晚的天空与神社屋檐，夕光柔和", "the evening sky over Hoori and a shrine roof edge, soft sunset light"),
-        ("雨后初晴的神社庭院，石阶微湿，空气清亮", "a shrine courtyard just after rain, damp stone steps and clear air"),
-        ("放学前后的教室窗边，光线安静", "a quiet classroom window around after-school time"),
-        ("穗织神社庭院与石阶，安静而真实", "Hoori shrine courtyard and stone steps, quiet and lived-in"),
-        ("穗织日常生活中的一处安静风景", "a quiet everyday scene in Hoori"),
-        ("写作业和整理笔记", "doing homework and organizing notes"),
-        ("在学校上课", "attending class at school"),
-        ("下午课程和社团", "afternoon classes and club activities"),
-        ("放学回神社", "walking back to the shrine after school"),
-        ("练习神乐舞", "practicing kagura dance"),
-        ("清扫神社", "cleaning the shrine grounds"),
-        ("吃晚饭", "having dinner"),
-        ("洗澡", "taking a bath"),
-        ("看恋爱小说", "reading a romance novel"),
-        ("就寝中", "sleeping"),
+        ("将臣大人", "Masomi"),
+        ("芳乃", "Yoshino"),
+        ("穗织", "Hoori"),
+        ("神社", "shrine"),
+        ("庭院", "courtyard"),
+        ("巫女服", "miko outfit"),
+        ("神乐舞", "kagura dance"),
+        ("神乐", "kagura"),
+        ("日常", "everyday life"),
+        ("学校", "school"),
+        ("教室", "classroom"),
+        ("刚洗完澡", "just after bathing"),
+        ("洗完澡", "after bathing"),
+        ("湿发", "damp hair"),
+        ("身穿简约睡衣", "wearing simple pajamas"),
+        ("简约睡衣", "simple pajamas"),
+        ("睡衣", "pajamas"),
+        ("坐在床边", "sitting on the edge of the bed"),
+        ("床边", "edge of the bed"),
+        ("榻榻米", "tatami mat"),
+        ("面向镜头", "facing the camera"),
+        ("略带羞涩", "slightly shy"),
+        ("可爱表情", "cute expression"),
+        ("房间内光线柔和", "soft room lighting"),
+        ("光线柔和", "soft lighting"),
+        ("氛围私密温馨", "private and warm atmosphere"),
+        ("私密温馨", "private and warm"),
+        ("房间", "room"),
+        ("作业", "homework"),
+        ("笔记", "notes"),
+        ("照片", "image"),
         ("晴", "clear weather"),
         ("晴朗", "clear weather"),
         ("小雨", "light rain"),
@@ -269,68 +447,285 @@ def _to_image_english(text):
     ]
     for source, target in replacements:
         text = text.replace(source, target)
-    text = text.replace("将臣大人", "Masomi")
-    text = text.replace("芳乃", "Yoshino")
-    text = text.replace("穗织", "Hoori")
-    text = text.replace("神社", "shrine")
-    text = text.replace("庭院", "courtyard")
-    text = text.replace("绣球花", "hydrangeas")
-    text = text.replace("巫女服", "miko outfit")
-    text = text.replace("神乐舞", "kagura dance")
-    text = text.replace("作业", "homework")
-    text = text.replace("笔记", "notes")
-    text = text.replace("照片", "photo")
-    if re.search(r"[\u4e00-\u9fff]", text):
-        ascii_text = re.sub(r"[^\x20-\x7E]+", " ", text)
-        ascii_text = re.sub(r"\s+", " ", ascii_text).strip(" .,;:!?")
-        return ascii_text if len(ascii_text) >= 8 else "she wants to share this quiet everyday moment with Masomi"
     return text
 
 
-def _infer_subject(text):
-    if any(word in text for word in ("作业", "草稿", "字迹", "笔记", "怎么写", "写得", "写的", "课本", "书桌", "本子")):
-        return "摊开的作业本和古文笔记，旁边有笔，字迹自然但不要清晰可读"
-    if "神社" in text or "庭院" in text or "台阶" in text:
-        return "穗织神社庭院与石阶，安静而真实"
-    if "绣球花" in text:
-        return "雨后神社庭院角落的绣球花，花瓣带着水珠"
-    if "巫女服" in text:
-        return "晾在神社院子里的巫女服，被阳光晒得干净柔软"
-    if "神乐" in text:
-        return "神社练舞处的一角，能看出刚练过神乐舞的安静痕迹"
-    if "夕阳" in text or "天空" in text:
-        return "穗织傍晚的天空与神社屋檐，夕光柔和"
-    if "雨" in text or "晴天" in text or "雨后" in text:
-        return "雨后初晴的神社庭院，石阶微湿，空气清亮"
-    if "学校" in text or "教室" in text:
-        return "放学前后的教室窗边，光线安静"
-    return "穗织日常生活中的一处安静风景"
+def _image_text(text, fallback="the quiet moment Yoshino wants to share with Masomi"):
+    text = str(text or "").strip()
+    if not text:
+        return "芳乃想分享给将臣大人的安静生活片段" if fallback else ""
+    return text
 
 
-def _caption_subject(text):
+def _image_text_en(text, fallback="the quiet moment Yoshino wants to share with Masomi"):
+    text = _to_image_english(str(text or "").strip())
+    if not text:
+        return fallback
+    if re.search(r"[\u4e00-\u9fff]", text):
+        ascii_text = re.sub(r"[^\x20-\x7E]+", " ", text)
+        ascii_text = re.sub(r"\s+", " ", ascii_text).strip(" .,;:!?")
+        if len(ascii_text) >= 8:
+            return f"{ascii_text}. Original visual details: {text}"
+        return f"{fallback}. Original visual details: {text}"
+    return text
+
+
+def translate_image_prompt(prompt_cn):
+    prompt_cn = str(prompt_cn or "").strip()
+    if not prompt_cn:
+        return ""
+    translator_prompt = (
+        "你是图像生成提示词翻译器。请把下面中文提示词完整翻译成自然、准确、适合图像生成模型的英文提示词。\n"
+        "要求：\n"
+        "1. 只输出英文提示词，不要 JSON，不要解释，不要 Markdown。\n"
+        "2. 保留所有视觉细节，包括人物、服装、发型状态、姿势、表情、地点、光线、氛围、参考图使用和禁止项。\n"
+        "3. 不要新增中文，不要保留中文原文，不要写 Original visual details。\n"
+        "4. 保持分段标签结构，可将【画面主体】译为 [Main subject]。\n\n"
+        f"{prompt_cn}"
+    )
+    try:
+        result = call_ai(
+            [{"role": "user", "content": translator_prompt}],
+            expect_json=False,
+            enable_thinking=False,
+            endpoint="image_prompt_translate",
+        )
+    except Exception as exc:
+        print(f"[ImagePromptTranslate] failed: {exc}")
+        return ""
+    text = str(result or "").strip()
+    if not text or re.search(r"[\u4e00-\u9fff]", text):
+        return ""
+    return text
+
+
+def _clean_text(value, limit=120):
+    text = re.sub(r"\s+", " ", str(value or "")).strip()
+    return text[:limit]
+
+
+def _normalize_reference_policy(value):
+    policy = str(value or "none").strip().lower()
+    return policy if policy in REFERENCE_POLICIES else "none"
+
+
+def _auto_reference_policy(ctx, policy, source_text, scene_type):
+    text = f"{source_text or ''}\n{_current_task_title(ctx)}"
+    wants_shrine = any(word in text for word in ("神社", "庭院", "台阶", "神乐", "巫女", "清扫", "仪式", "参拜", "shrine", "courtyard", "kagura", "miko"))
+    wants_miko = any(word in text for word in ("神乐", "巫女", "清扫", "仪式", "祭", "shrine maiden", "miko", "kagura"))
+    wants_casual = any(word in text for word in ("学校", "教室", "放学", "日常", "房间", "作业", "笔记", "school", "classroom", "homework", "daily"))
+
+    if policy != "none":
+        keys = set(REFERENCE_POLICIES.get(policy, []))
+        if wants_shrine:
+            keys.add("shrine")
+        if wants_miko:
+            keys.discard("casual")
+            keys.add("miko")
+        elif wants_casual and scene_type != "scenery":
+            keys.add("casual")
+        return _policy_from_keys(keys)
+
+    if scene_type == "scenery" and wants_shrine:
+        return "shrine"
+    if wants_miko and wants_shrine:
+        return "miko_shrine"
+    if wants_miko:
+        return "miko"
+    if wants_shrine and scene_type != "scenery":
+        return "casual_shrine"
+    if wants_casual and scene_type != "scenery":
+        return "casual"
+    return policy
+
+
+def _policy_from_keys(keys):
+    key_set = {key for key in keys if key in REFERENCE_FILES}
+    if key_set == {"casual", "shrine"}:
+        return "casual_shrine"
+    if key_set == {"miko", "shrine"}:
+        return "miko_shrine"
+    if "miko" in key_set:
+        return "miko"
+    if "casual" in key_set:
+        return "casual"
+    if "shrine" in key_set:
+        return "shrine"
+    return "none"
+
+
+def _composition_instruction(scene_type, reference_policy):
+    if scene_type == "portrait":
+        return "芳乃是画面主体，构图像自然抓拍的人像或半身视觉小说事件 CG。"
+    if scene_type == "daily_object":
+        return "聚焦日常物件、手边细节或近景，芳乃可以只局部入镜，前提是画面自然。"
+    if scene_type == "scenery":
+        return "聚焦地点和氛围，芳乃可以不出镜，也可以只是远处很小的身影。"
+    return "捕捉安静的情绪瞬间，留出自然空间，像一张私密的视觉日记。"
+
+
+def _composition_instruction_en(scene_type):
+    if scene_type == "portrait":
+        return "Yoshino is the main subject, framed like a natural candid portrait or half-body visual novel event CG."
+    if scene_type == "daily_object":
+        return "Focus on an everyday object, hand-side detail, or close-up; Yoshino may be only partially visible if natural."
+    if scene_type == "scenery":
+        return "Focus on the place and atmosphere; Yoshino may be absent or appear only as a small distant figure."
+    return "Capture a quiet emotional moment with natural empty space, like a private visual diary."
+
+
+def _scene_type_label(scene_type):
+    labels = {
+        "portrait": "人物/自拍感人像",
+        "daily_object": "日常物件或手边细节",
+        "scenery": "风景与地点氛围",
+        "mood_snapshot": "情绪片段",
+    }
+    return labels.get(scene_type, "情绪片段")
+
+
+def _scene_type_label_en(scene_type):
+    labels = {
+        "portrait": "portrait / selfie-like character image",
+        "daily_object": "everyday object or hand-side detail",
+        "scenery": "scenery and place atmosphere",
+        "mood_snapshot": "emotional life snapshot",
+    }
+    return labels.get(scene_type, "emotional life snapshot")
+
+
+def _reference_prompt_note(reference_policy):
+    refs = REFERENCE_POLICIES.get(reference_policy, [])
+    if not refs:
+        return "本次不需要外部参考图，请保持画面自身一致。"
+    labels = []
+    if "casual" in refs:
+        labels.append("芳乃常服与角色设计")
+    if "miko" in refs:
+        labels.append("芳乃巫女服与角色设计")
+    if "shrine" in refs:
+        labels.append("穗织神社环境")
+    return (
+        "请参考提供的图片来保持"
+        + "、".join(labels)
+        + "的一致性，但不要照搬参考图的三视图排版或原始构图。"
+    )
+
+
+def _reference_prompt_note_en(reference_policy):
+    refs = REFERENCE_POLICIES.get(reference_policy, [])
+    if not refs:
+        return "No external reference image is required; keep the scene internally consistent."
+    labels = []
+    if "casual" in refs:
+        labels.append("Yoshino's casual outfit and character design")
+    if "miko" in refs:
+        labels.append("Yoshino's miko outfit and character design")
+    if "shrine" in refs:
+        labels.append("the Hoori shrine environment")
+    return (
+        "Use the provided reference image(s) to keep "
+        + ", ".join(labels)
+        + " consistent, but do not copy the three-view reference sheet layout or original composition."
+    )
+
+
+def _safe_game_time():
+    try:
+        return get_game_time()
+    except Exception:
+        return "", 0, 0, ""
+
+
+def time_of_day_label(game_hour):
+    try:
+        return time_of_day(game_hour)
+    except Exception:
+        return ""
+
+
+def _write_image_prompt_debug(
+    *,
+    call_id,
+    source,
+    mode,
+    prompt,
+    image_decision,
+    reference_policy,
+    reference_paths,
+    prompt_cn="",
+    result=None,
+    error=None,
+):
+    if not PROMPT_DEBUG_LOG:
+        return
+    record = {
+        "ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
+        "call_id": call_id,
+        "attempt": 1,
+        "endpoint": "image_prompt",
+        "model": IMAGE_MODEL,
+        "expect_json": False,
+        "enable_thinking": False,
+        "mode": mode,
+        "source": source,
+        "reference_policy": reference_policy,
+        "references": [str(path) for path in reference_paths],
+        "messages": [
+            {
+                "role": "system",
+                "content": "Final image generation request assembled by image_service.py",
+            },
+            {
+                "role": "user",
+                "content": json.dumps(
+                    {
+                        "image_decision": image_decision or {},
+                        "prompt": prompt,
+                        "prompt_cn": prompt_cn,
+                        "model": IMAGE_MODEL,
+                        "size": IMAGE_SIZE,
+                        "mode": mode,
+                        "reference_policy": reference_policy,
+                        "references": [str(path) for path in reference_paths],
+                    },
+                    ensure_ascii=False,
+                ),
+            },
+        ],
+        "raw_response": result if error is None else "",
+    }
+    if error is not None:
+        record["error_type"] = type(error).__name__
+        record["error"] = str(error)
+    try:
+        path = Path("debug") / "prompts" / f"{datetime.now().strftime('%Y-%m-%d')}.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except Exception as exc:
+        print(f"[Image prompt debug log error] {exc}")
+
+
+def _fallback_subject(text):
+    text = _clean_text(text, limit=80)
+    if not text:
+        return "the quiet moment Yoshino wants to share with Masomi"
+    english = _to_image_english(text)
+    if english and english != "the quiet moment Yoshino wants to share with Masomi":
+        return english
+    return "Yoshino's current everyday moment in Hoori"
+
+
+def _caption_label(text):
+    text = _clean_text(text, limit=24).strip("：:，,。.!！?？… ")
     if not text:
         return ""
-    priority = [
-        ("作业", "作业"),
-        ("草稿", "作业"),
-        ("笔记", "笔记"),
-        ("怎么写", "作业"),
-        ("写得", "作业"),
-        ("写的", "作业"),
-        ("神社", "神社"),
-        ("庭院", "庭院"),
-        ("台阶", "庭院"),
-        ("巫女服", "巫女服"),
-        ("神乐", "神乐舞"),
-        ("夕阳", "天空"),
-        ("天空", "天空"),
-        ("绣球花", "绣球花"),
-        ("花", "花"),
-    ]
-    for needle, label in priority:
-        if needle in text:
-            return label
-    return ""
+    if re.search(r"[\u4e00-\u9fff]", text):
+        return text
+    if len(text) > 18:
+        text = text[:18].rstrip()
+    return text
 
 
 def _current_task_title(ctx):

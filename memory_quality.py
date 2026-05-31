@@ -82,9 +82,10 @@ def memory_status_and_confidence(text, memory_type, confidence=None):
 
 
 def make_memory_entry(text, memory_type="user_fact", source="chat", confidence=None, weight=None, evidence=""):
-    memory_type = classify_memory_text(text, memory_type)
-    if memory_type == "none":
+    """Create an entry without reinterpreting a type already validated upstream."""
+    if not text or not text.strip():
         return None
+    memory_type = (memory_type or "user_fact").strip()
     status, conf = memory_status_and_confidence(text, memory_type, confidence)
     now = datetime.now()
     expires_at = None

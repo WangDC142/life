@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>芳乃生活调试台</title>
+<style>
+:root {
+  --bg: #eef1f5;
+  --panel: #ffffff;
+  --line: #dbe1ea;
+  --text: #20242a;
+  --muted: #667085;
+  --dark: #252a33;
+  --green: #287a4b;
+  --blue: #2f6faf;
+  --amber: #9a6200;
+  --red: #a63a3a;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 58px;
+  padding: 0 18px;
+  background: var(--dark);
+  color: #fff;
+}
+.topbar h1 { margin: 0; font-size: 18px; font-weight: 700; }
+.meta { color: #c3cad6; font-size: 13px; }
+.spacer { flex: 1; }
+button, select {
+  border: 1px solid #c8d0dc;
+  background: #fff;
+  color: var(--text);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+button { cursor: pointer; }
+button:hover { background: #f6f8fb; }
+.topbar a { color: #dbeafe; text-decoration: none; font-size: 13px; }
+.wrap {
+  width: min(1520px, 100%);
+  margin: 0 auto;
+  padding: 16px;
+}
+.tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.tab {
+  border-color: #cfd6e1;
+  background: #fff;
+}
+.tab.active {
+  background: var(--dark);
+  color: #fff;
+  border-color: var(--dark);
+}
+.section { display: none; }
+.section.active { display: block; }
+.grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 14px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.panel {
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 14px;
+}
+.panel h2 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.panel + .panel { margin-top: 14px; }
+.metric {
+  min-width: 0;
+  padding: 11px;
+  background: #f8fafc;
+  border: 1px solid #e4e9f0;
+  border-radius: 7px;
+}
+.metric .label { color: var(--muted); font-size: 12px; }
+.metric .value {
+  margin-top: 5px;
+  font-size: 19px;
+  font-weight: 750;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.kv {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 7px 10px;
+  font-size: 13px;
+}
+.k { color: var(--muted); }
+.v { min-width: 0; overflow-wrap: anywhere; }
+.tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #eef2f7;
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.tag.good { background: #e7f5ec; color: var(--green); }
+.tag.info { background: #e7f0fb; color: var(--blue); }
+.tag.warn { background: #fff2d8; color: var(--amber); }
+.tag.bad { background: #ffe6e6; color: var(--red); }
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.task {
+  display: grid;
+  grid-template-columns: 94px minmax(0, 1fr) 120px;
+  gap: 10px;
+  align-items: center;
+  padding: 9px;
+  border: 1px solid #e4e9f0;
+  border-radius: 7px;
+  background: #fff;
+}
+.task.active {
+  border-color: #5b92d2;
+  background: #f2f7ff;
+}
+.task.thread { border-left: 5px solid #7aa469; }
+.task.changed { border-left: 5px solid #d69c37; }
+.task .time { color: var(--muted); font-size: 12px; }
+.task .title { font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.task .sub { margin-top: 4px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.task .status {
+  display: flex;
+  justify-content: flex-end;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.thread-card {
+  border: 1px solid #e4e9f0;
+  border-radius: 7px;
+  padding: 10px;
+  margin-bottom: 9px;
+  background: #fff;
+}
+.thread-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.thread-title { min-width: 0; font-size: 13px; font-weight: 750; overflow-wrap: anywhere; }
+.thread-body { margin-top: 8px; color: #475569; font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.progress {
+  height: 7px;
+  margin-top: 8px;
+  background: #edf1f6;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.progress span {
+  display: block;
+  height: 100%;
+  background: #6f9d5d;
+}
+.list { display: flex; flex-direction: column; gap: 8px; }
+.item {
+  padding: 9px;
+  background: #f8fafc;
+  border: 1px solid #e4e9f0;
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.muted { color: var(--muted); }
+.text-block { white-space: pre-wrap; }
+.raw {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 72vh;
+  background: #11161d;
+  color: #d9e2ef;
+  border-radius: 7px;
+  padding: 12px;
+  font: 12px/1.5 Consolas, "SFMono-Regular", monospace;
+}
+.error {
+  display: none;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  color: #8f2626;
+  background: #ffeaea;
+  border: 1px solid #ffc7c7;
+  border-radius: 7px;
+  font-size: 13px;
+}
+@media (max-width: 1000px) {
+  .grid, .grid-3 { grid-template-columns: 1fr; }
+  .topbar { flex-wrap: wrap; padding: 10px 14px; }
+  .spacer { display: none; }
+  .task { grid-template-columns: 82px minmax(0, 1fr); }
+  .task .status { grid-column: 2; justify-content: flex-start; }
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>芳乃生活调试台</h1>
+  <span class="meta" id="clock">加载中...</span>
+  <span class="spacer"></span>
+  <label class="meta" for="refreshSelect">自动刷新</label>
+  <select id="refreshSelect">
+    <option value="0">关闭</option>
+    <option value="5000">5秒</option>
+    <option value="15000" selected>15秒</option>
+    <option value="30000">30秒</option>
+  </select>
+  <button id="refreshBtn">刷新</button>
+  <button id="copyBtn">复制快照</button>
+  <a href="/">返回聊天</a>
+</div>
+
+<div class="wrap">
+  <div class="error" id="errorBox"></div>
+  <div class="tabs">
+    <button class="tab active" data-tab="overview">总览</button>
+    <button class="tab" data-tab="timeline">今日计划</button>
+    <button class="tab" data-tab="threads">生活主线</button>
+    <button class="tab" data-tab="memory">记忆与投递</button>
+    <button class="tab" data-tab="raw">Raw JSON</button>
+  </div>
+
+  <section id="overview" class="section active">
+    <div class="grid-3" id="metrics"></div>
+    <div class="grid" style="margin-top:14px">
+      <div class="panel">
+        <h2>此刻的芳乃</h2>
+        <div class="kv" id="currentLife"></div>
+      </div>
+      <div class="panel">
+        <h2>世界与引擎</h2>
+        <div class="kv" id="world"></div>
+      </div>
+    </div>
+    <div class="grid" style="margin-top:14px">
+      <div class="panel">
+        <h2>最近打断</h2>
+        <div class="list" id="interruptionsPreview"></div>
+      </div>
+      <div class="panel">
+        <h2>最近计划变化</h2>
+        <div class="list" id="modsPreview"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="timeline" class="section">
+    <div class="panel">
+      <h2>今日时间线</h2>
+      <div class="timeline" id="timelineList"></div>
+    </div>
+    <div class="panel">
+      <h2>已触发事件</h2>
+      <div class="list" id="triggeredEvents"></div>
+    </div>
+  </section>
+
+  <section id="threads" class="section">
+    <div class="grid">
+      <div class="panel">
+        <h2>活跃 / 背景主线</h2>
+        <div id="threadCards"></div>
+      </div>
+      <div>
+        <div class="panel">
+          <h2>最近主线推进</h2>
+          <div class="list" id="advances"></div>
+        </div>
+        <div class="panel">
+          <h2>明日预备</h2>
+          <div class="kv" id="nextPlan"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="memory" class="section">
+    <div class="grid">
+      <div class="panel">
+        <h2>待归档生活事件</h2>
+        <div class="list" id="pendingEvents"></div>
+      </div>
+      <div class="panel">
+        <h2>主动消息 / 图片任务</h2>
+        <div class="list" id="delivery"></div>
+      </div>
+    </div>
+    <div class="grid" style="margin-top:14px">
+      <div class="panel">
+        <h2>最近对话</h2>
+        <div class="list" id="turns"></div>
+      </div>
+      <div class="panel">
+        <h2>最近 AI 调用</h2>
+        <div class="list" id="aiCalls"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="raw" class="section">
+    <div class="panel">
+      <h2>完整快照</h2>
+      <pre class="raw" id="rawJson"></pre>
+    </div>
+  </section>
+</div>
+
+<script>
+let lastData = null;
+let timer = null;
+
+const $ = id => document.getElementById(id);
+const safeArray = value => Array.isArray(value) ? value : [];
+const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[ch]));
+const readableHtml = value => escapeHtml(value).replace(/\\r\\n|\\n|\\r/g, '<br>').replace(/\r\n|\n|\r/g, '<br>');
+const readableText = value => String(value ?? '').replace(/\\r\\n|\\n|\\r/g, '\n');
+const item = html => `<div class="item">${html}</div>`;
+const tag = (text, cls='') => `<span class="tag ${cls}">${escapeHtml(text || '-')}</span>`;
+
+function showError(message) {
+  const box = $('errorBox');
+  if (!message) {
+    box.style.display = 'none';
+    box.textContent = '';
+    return;
+  }
+  box.style.display = 'block';
+  box.textContent = message;
+}
+
+function setList(id, rows, empty='没有数据') {
+  $(id).innerHTML = rows.length ? rows.join('') : `<div class="item muted">${empty}</div>`;
+}
+
+function kv(target, pairs) {
+  $(target).innerHTML = pairs.map(([k, v]) =>
+    `<div class="k">${escapeHtml(k)}</div><div class="v">${v}</div>`
+  ).join('');
+}
+
+function pct(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? `${Math.round(n * 100)}%` : '0%';
+}
+
+function metric(label, value) {
+  return `<div class="metric"><div class="label">${escapeHtml(label)}</div><div class="value">${value}</div></div>`;
+}
+
+function statusClass(status) {
+  if (['active', 'ready', 'success', true].includes(status)) return 'good';
+  if (['background', 'queued', 'running', 'syncing', 'delayed', 'compressed'].includes(status)) return 'warn';
+  if (['failed', 'error', false].includes(status)) return 'bad';
+  return '';
+}
+
+function renderMetrics(data) {
+  const life = data.life || {};
+  const mem = data.memory || {};
+  const counts = mem.counts || {};
+  const current = life.current_task || {};
+  const pendingMessages = safeArray(data.delivery?.pending_messages).length;
+  const activeThreads = safeArray(life.active_threads).length;
+  const hasBackground = life.background_thread ? 1 : 0;
+  const vector = data.vector_memory || {};
+  $('metrics').innerHTML = [
+    metric('当前任务', escapeHtml(current.title || data.engine?.activity || '-')),
+    metric('今日主线', escapeHtml(life.daily_arc?.theme || '-')),
+    metric('生活主线', `${activeThreads} 活跃 / ${hasBackground} 背景`),
+    metric('计划改动', safeArray(life.plan_modifications).length),
+    metric('待投递', pendingMessages + safeArray(data.delivery?.image_jobs).filter(j => ['queued','running','submitted'].includes(j.status)).length),
+    metric('向量记忆', tag(vector.ready ? 'ready' : (vector.syncing ? 'syncing' : 'not ready'), vector.ready ? 'good' : (vector.syncing ? 'warn' : '')))
+  ].join('');
+}
+
+function renderCurrent(data) {
+  const life = data.life || {};
+  const task = life.current_task || {};
+  const arc = life.daily_arc || {};
+  const lastInterruption = life.last_interruption || {};
+  kv('currentLife', [
+    ['日期时间', `${escapeHtml(data.clock?.game_day)} ${escapeHtml(data.clock?.time_desc)} ${escapeHtml(data.clock?.game_time)}`],
+    ['主题 / 情绪底色', `${escapeHtml(arc.theme || '-')}<br><span class="muted">${escapeHtml(arc.tone || '')}</span>`],
+    ['今天想做到', escapeHtml(arc.main_goal || '-')],
+    ['当前任务', `${escapeHtml(task.title || '-')} ${tag(pct(task.completion), 'info')}`],
+    ['任务类型', `${tag(task.category || '-')} ${task.interruptible ? tag('可自然回复', 'good') : tag('不方便长聊', 'warn')}`],
+    ['绑定主线', task.thread_id ? `${tag(task.thread_id, 'good')} ${escapeHtml(task.variation_reason || '')}` : tag('无绑定')],
+    ['最近打断', lastInterruption.task_id ? `${escapeHtml(lastInterruption.task_title)} / ${tag(lastInterruption.impact, statusClass(lastInterruption.impact))}` : tag('无')]
+  ]);
+
+  const world = data.world || {};
+  const atm = world.atmosphere || {};
+  const engine = data.engine || {};
+  kv('world', [
+    ['天气 / 季节', `${escapeHtml(world.weather || '-')} / ${escapeHtml(world.season || '-')} / ${escapeHtml(world.weekday || '-')}`],
+    ['心情 / 寂寞', `${escapeHtml(engine.mood || '-')} (${engine.mood_counter ?? 0}) / ${engine.loneliness ?? '-'}`],
+    ['压力 / 精力', `${engine.stress ?? '-'} / ${engine.energy ?? '-'}`],
+    ['压力基线', `${world.stress_baseline ?? '-'}，精力修正 ${world.energy_modifier ?? '-'}`],
+    ['湿度 / 亮度', `${atm.humidity ?? '-'} / ${atm.brightness ?? '-'}`],
+    ['安静 / 舒适', `${atm.quietness ?? '-'} / ${atm.comfort ?? '-'}`],
+    ['向量状态', escapeHtml(data.vector_memory?.last_sync_error || (data.vector_memory?.ready ? 'ready' : 'not ready'))]
+  ]);
+}
+
+function renderTimeline(data) {
+  const life = data.life || {};
+  const currentId = life.current_task?.id;
+  const rows = safeArray(life.today_plan).map(t => {
+    const classes = [
+      'task',
+      t.id === currentId ? 'active' : '',
+      t.thread_id ? 'thread' : '',
+      t.changed_by ? 'changed' : ''
+    ].filter(Boolean).join(' ');
+    const note = t.variation_reason || t.change_reason || '';
+    return `<div class="${classes}">
+      <div class="time">${escapeHtml(t.start)}-${escapeHtml(t.end)}</div>
+      <div>
+        <div class="title">${escapeHtml(t.title)} ${t.thread_id ? tag(t.thread_id, 'good') : ''}</div>
+        <div class="sub">${escapeHtml(note || t.id || '')}</div>
+      </div>
+      <div class="status">${tag(t.status || 'planned', statusClass(t.status))}${tag(pct(t.completion), 'info')}${t.interruptible ? '' : tag('短聊', 'warn')}</div>
+    </div>`;
+  });
+  setList('timelineList', rows);
+
+  const triggered = life.triggered_events || {};
+  const eventRows = Object.keys(triggered).sort().map(taskId => item(
+    `${tag(taskId, 'info')} ${safeArray(triggered[taskId]).map(x => escapeHtml(x)).join('，')}`
+  ));
+  setList('triggeredEvents', eventRows, '今天还没有触发过生活事件');
+}
+
+function renderThreads(data) {
+  const life = data.life || {};
+  const allThreads = [
+    ...safeArray(life.active_threads).map(t => ({...t, lane: 'active'})),
+    ...(life.background_thread ? [{...life.background_thread, lane: 'background'}] : [])
+  ];
+  $('threadCards').innerHTML = allThreads.length ? allThreads.map(t => {
+    const total = Math.max(1, Number(t.stage || 0) + safeArray(t.history).length + 1);
+    const progressWidth = Math.min(100, Math.max(5, (Number(t.stage || 0) / total) * 100));
+    const hist = safeArray(t.history).slice(-3).reverse().map(h =>
+      `<div>• ${escapeHtml(h.day || '')} ${escapeHtml(h.event || '')}</div>`
+    ).join('') || '<div class="muted">暂无推进记录</div>';
+    const influence = safeArray(t.user_influence).slice(-2).reverse().map(i =>
+      `<div>将臣影响：${escapeHtml(i.effect || i.request || '')}</div>`
+    ).join('');
+    return `<div class="thread-card">
+      <div class="thread-head">
+        <div class="thread-title">${escapeHtml(t.thread_id)}<br><span class="muted">${escapeHtml(t.status || '')}</span></div>
+        <div>${tag(t.lane === 'background' ? '背景' : '活跃', t.lane === 'background' ? 'warn' : 'good')} ${tag(`优先级 +${t.priority_boost || 0}`, 'info')}</div>
+      </div>
+      <div class="progress"><span style="width:${progressWidth}%"></span></div>
+      <div class="thread-body">
+        阶段：${escapeHtml(t.stage ?? 0)} / 上次推进：${escapeHtml(t.last_advanced_on || '-')}<br>
+        开始于：${escapeHtml(t.started_on || '-')}<br>
+        ${hist}
+        ${influence ? `<div style="margin-top:6px">${influence}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('') : '<div class="item muted">没有生活主线</div>';
+
+  setList('advances', safeArray(life.recent_thread_advances).slice().reverse().map(a => item(
+    `${tag(a.day || '')} ${a.thread_id ? tag(a.thread_id, 'good') : tag('日常')} ${escapeHtml(a.event || '')}<br>
+    <span class="muted">${escapeHtml(a.signature || a.step_id || '')}</span>`
+  )), '还没有推进记录');
+
+  const next = life.next_prepared_plan || {};
+  kv('nextPlan', [
+    ['日期', escapeHtml(next.date || '-')],
+    ['状态', next.ready ? tag('已准备', 'good') : tag('未准备', 'warn')],
+    ['来源', escapeHtml(next.generation_source || '-')]
+  ]);
+}
+
+function renderActivityLogs(data) {
+  const life = data.life || {};
+  setList('interruptionsPreview', safeArray(life.interruption_log).slice().reverse().map(r => item(
+    `${tag(r.impact || 'light', statusClass(r.impact))} ${escapeHtml(r.task_title || '')}<br>
+    <span class="muted">${escapeHtml(r.timestamp || '')} / ${r.message_count || 0}条 / ${r.interrupted_minutes || 0}分钟</span>`
+  )), '最近没有聊天打断记录');
+
+  setList('modsPreview', safeArray(life.plan_modifications).slice().reverse().map(m => item(
+    `${tag(m.applied ? '已应用' : '未应用', m.applied ? 'good' : 'warn')} ${tag(m.change_type || '')} ${escapeHtml(m.effect_summary || '')}<br>
+    <span class="muted">${escapeHtml(m.created_at || '')} / ${escapeHtml(m.scope || '')} / ${escapeHtml(m.thread_id || '无主线')}</span>`
+  )), '今天还没有计划改动');
+}
+
+function renderMemory(data) {
+  const mem = data.memory || {};
+  setList('pendingEvents', safeArray(mem.pending_events).slice().reverse().map(e => item(
+    `${tag(e.day || '')} ${tag(e.period || '')} ${tag(e.kind || '')}<br>
+    ${escapeHtml(e.text || '')}<br><span class="muted">${escapeHtml(e.ts || '')}</span>`
+  )), '没有待归档生活事件');
+
+  const pending = safeArray(data.delivery?.pending_messages).map(m => item(
+    `${tag('待投递', 'warn')} ${escapeHtml(m.text || m.image_caption || m.image || '')}<br>
+    <span class="muted">${escapeHtml(m.id || '')} / ack: ${safeArray(m.acked_clients).length}</span>`
+  ));
+  const jobs = safeArray(data.delivery?.image_jobs).slice().reverse().map(j => item(
+    `${tag(j.status || 'unknown', statusClass(j.status))} ${escapeHtml(j.caption || '')}<br>
+    <span class="muted">${escapeHtml(j.id || '')} / ${escapeHtml(j.mode || '-')} / ${escapeHtml(j.reference_policy || 'none')} ${escapeHtml(j.error || j.image || '')}</span>`
+  ));
+  setList('delivery', [...pending, ...jobs], '没有待投递消息或图片任务');
+
+  setList('turns', safeArray(mem.recent_turns).slice().reverse().map(t => item(
+    `${tag(t.ts || '')}<br>
+    <b>将臣：</b><span class="text-block">${readableHtml(t.user || '')}</span><br>
+    <b>芳乃：</b><span class="text-block">${readableHtml(t.assistant || '')}</span>`
+  )), '没有最近对话');
+
+  setList('aiCalls', safeArray(data.recent_ai_calls).slice().reverse().map(c => {
+    const cls = c.error ? 'bad' : (c.parsed_json === false ? 'warn' : 'good');
+    return item(`${tag(c.endpoint || '', cls)} ${tag(c.ts || '')}<br>
+      <span class="text-block">${readableHtml(c.error || c.raw_response || '')}</span>`);
+  }), '没有 AI 调用记录');
+}
+
+function render(data) {
+  lastData = data;
+  showError('');
+  $('clock').textContent = `${data.clock?.game_day || ''} ${data.clock?.time_desc || ''} ${data.clock?.game_time || ''} / ${data.ts || ''}`;
+  renderMetrics(data);
+  renderCurrent(data);
+  renderTimeline(data);
+  renderThreads(data);
+  renderActivityLogs(data);
+  renderMemory(data);
+  $('rawJson').textContent = readableText(JSON.stringify(data, null, 2));
+}
+
+async function refresh() {
+  try {
+    const res = await fetch('/api/debug/life', { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    render(await res.json());
+  } catch (err) {
+    showError(`调试快照读取失败：${err.message || err}`);
+  }
+}
+
+function resetTimer() {
+  if (timer) clearInterval(timer);
+  const ms = Number($('refreshSelect').value);
+  if (ms > 0) timer = setInterval(refresh, ms);
+}
+
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.section').forEach(x => x.classList.remove('active'));
+    btn.classList.add('active');
+    $(btn.dataset.tab).classList.add('active');
+  });
+});
+
+$('refreshBtn').addEventListener('click', refresh);
+$('refreshSelect').addEventListener('change', resetTimer);
+$('copyBtn').addEventListener('click', async () => {
+  if (!lastData) return;
+  await navigator.clipboard.writeText(JSON.stringify(lastData, null, 2));
+});
+
+refresh();
+resetTimer();
+</script>
+</body>
+</html>

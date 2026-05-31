@@ -24,7 +24,7 @@ def conversation_text(entry):
             parts.append(f"芳乃：{assistant}")
         image_caption = (entry.get("image_caption") or "").strip()
         if image_caption:
-            parts.append(f"芳乃：{image_caption}")
+            parts.append(f"【系统记录：芳乃随后发送了一张图片，图片内容概述：{image_caption}】")
         return "\n".join(parts)
     return entry.get("text", "")
 

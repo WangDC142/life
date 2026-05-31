@@ -7,3 +7,4 @@ android-app/android/.gradle/
 __pycache__/
 *.log
 generated_images/
+memory/qdrant/

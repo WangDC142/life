@@ -3,6 +3,7 @@ from flask import Flask
 from app_context import AppContext
 from life_engine import YoshinoEngine
 from memory_store import load_data
+from memory_vector import RuntimeVectorMemory
 from routes import register_routes
 from social import load_social_cache, start_social_fetcher
 
@@ -22,6 +23,8 @@ load_social_cache()
 engine = YoshinoEngine()
 persona, memory, last_diary_date = load_data(engine)
 ctx = AppContext(engine=engine, persona=persona, memory=memory, last_diary_date=last_diary_date)
+ctx.vector_memory = RuntimeVectorMemory(lock=ctx.vector_lock)
+ctx.vector_memory.schedule_sync()
 register_routes(app, ctx)
 
 

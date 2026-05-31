@@ -1,7 +1,9 @@
+import json
 import random
 import re
 import time
 from datetime import datetime
+from pathlib import Path
 
 from flask import jsonify, request, send_from_directory
 
@@ -9,33 +11,201 @@ from ai_client import call_ai, describe_media
 from config import IMAGE_OUTPUT_DIR
 from image_service import (
     harvest_image_jobs,
-    proactive_event_wants_photo,
-    reply_allows_photo,
+    judge_yoshino_photo,
     submit_yoshino_photo_task,
-    wants_photo,
 )
 from life_engine import MOOD_DYNAMICS, get_game_time, time_of_day
 from memory_store import (
-    _is_duplicate,
+    archive_due_self_memories,
     generate_daily_memory,
     handle_goal_update,
     handle_memory_updates,
+    queue_life_event,
     save_data,
     save_memory,
     update_turn_image,
-    write_diary,
 )
-from prompt_builder import build_proactive_context, build_system_prompt
+from prompt_builder import (
+    build_plan_judge_prompt,
+    build_proactive_context,
+    build_proactive_judge_prompt,
+    build_system_prompt,
+)
 
 
 def register_routes(app, ctx):
+    def turn_by_id(turn_id):
+        if not turn_id:
+            return {}
+        for turn in ctx.memory.get("turns", []):
+            if isinstance(turn, dict) and turn.get("id") == turn_id:
+                return turn
+        return {}
+
+    def time_from_ts(ts, fallback=""):
+        if not ts:
+            return fallback
+        match = re.search(r"T(\d{2}:\d{2})", str(ts))
+        return match.group(1) if match else fallback
+
+    def delivery_client_id():
+        if request.method == "GET":
+            return (request.args.get("client_id") or "").strip()
+        payload = request.get_json(silent=True) or {}
+        return (payload.get("client_id") or "").strip()
+
+    def pending_for_client(client_id):
+        pending = ctx.memory.get("pending_messages", [])
+        if not client_id:
+            return pending
+        return [
+            item for item in pending
+            if client_id not in item.get("acked_clients", [])
+        ]
+
+    def archive_personal_life_if_due():
+        if not ctx.ai_lock.acquire(blocking=False):
+            return
+        try:
+            archive_due_self_memories(ctx)
+        except Exception as exc:
+            print(f"[LifeMemory] archive failed: {exc}")
+        finally:
+            ctx.ai_lock.release()
+
+    def life_event_kind(event_desc, is_hard):
+        if is_hard:
+            return "hard"
+        feeling_only_markers = (
+            "想念涌上心头",
+            "午休时偷偷想了一下",
+            "忽然有点想撒娇",
+            "就寝中时想起",
+        )
+        if any(marker in event_desc for marker in feeling_only_markers):
+            return "feeling"
+        return "task"
+
+    def no_poll_message_response(game_day, game_hour, time_str):
+        return jsonify({
+            "has_message": False,
+            "stats": stats_dict(),
+            "mood": ctx.engine.mood,
+            "activity": ctx.engine.activity,
+            "game_time": time_str,
+            "game_day": game_day,
+            "time_desc": time_of_day(game_hour)
+        })
+
+    def active_image_jobs():
+        return [
+            job for job in ctx.memory.get("image_jobs", [])
+            if isinstance(job, dict) and job.get("status") in {"submitted", "queued", "running"}
+        ]
+
+    def is_hard_life_event(event_desc):
+        hard = event_desc in {"久违的晴天，空气里还有雨水的味道", "今天下了大雪，神社的屋顶都白了",
+                              "新学期开始了"}
+        return hard or "祭" in event_desc or event_desc.startswith("考试周") or event_desc.startswith("今天是")
+
+    def should_call_proactive_judge(candidate_event, game_hour):
+        if active_image_jobs():
+            return False
+        now = time.time()
+        current_task = ctx.engine.current_task or {}
+        current_task_id = current_task.get("id", "")
+        idle_minutes = (now - ctx.engine.last_contact) / 60 if ctx.engine.last_contact else 9999
+        proactive_gap = (now - ctx.engine.last_proactive) / 60 if ctx.engine.last_proactive else 9999
+
+        interval = 20
+        if candidate_event:
+            interval = min(interval, 5)
+        if ctx.engine.loneliness >= 65 or idle_minutes >= 180:
+            interval = min(interval, 8)
+        if current_task_id and current_task_id != getattr(ctx.engine, "last_judge_task_id", ""):
+            interval = min(interval, 5)
+        if current_task.get("status") == "free":
+            interval = min(interval, 10)
+        if idle_minutes < 15:
+            interval = max(interval, 30)
+        if proactive_gap < 30:
+            interval = max(interval, 45)
+        if current_task and not current_task.get("interruptible", True):
+            interval = max(interval, 45)
+        if game_hour < 6:
+            interval = max(interval, 60)
+
+        last_judge = getattr(ctx.engine, "last_proactive_judge", 0)
+        dynamic_next_allowed = last_judge + interval * 60 if last_judge else 0
+        ai_next_allowed = getattr(ctx.engine, "next_proactive_judge_after", 0)
+        return now >= max(dynamic_next_allowed, ai_next_allowed)
+
+    def mark_proactive_judge_checked(decision, candidate_event):
+        now = time.time()
+        ctx.engine.last_proactive_judge = now
+        current_task = ctx.engine.current_task or {}
+        ctx.engine.last_judge_task_id = current_task.get("id", "")
+        cooldown = 20
+        if isinstance(decision, dict):
+            try:
+                cooldown = int(decision.get("cooldown_minutes", cooldown))
+            except (TypeError, ValueError):
+                cooldown = 20
+        if candidate_event and (not isinstance(decision, dict) or not decision.get("should_message")):
+            cooldown = min(cooldown, 10)
+        cooldown = max(5, min(120, cooldown))
+        ctx.engine.next_proactive_judge_after = now + cooldown * 60
+
+    def prepare_next_day_if_due():
+        if not ctx.engine.needs_next_day_preparation():
+            return
+        if not ctx.ai_lock.acquire(blocking=False):
+            return
+        try:
+            payload = ctx.engine.preparation_prompt_data()
+            candidates = payload.get("candidates", [])
+            selected_ids = []
+            if candidates:
+                planner_prompt = (
+                    "你负责从给定候选中为芳乃选择明天最多两项生活推进。"
+                    "只能选择候选 id，不能创造人物、地点、经历或结果。"
+                    "优先选择有连续发展的事项，并避免每天内容相同。"
+                    "严格输出JSON：{\"selected_candidate_ids\":[\"id\"],\"reason\":\"简短理由\"}。\n"
+                    f"日期：{payload['day']}\n候选：{json.dumps(candidates, ensure_ascii=False)}"
+                )
+                result = call_ai(
+                    [{"role": "user", "content": planner_prompt}],
+                    enable_thinking=False,
+                    endpoint="life_plan",
+                )
+                if isinstance(result, dict):
+                    selected_ids = result.get("selected_candidate_ids", []) or []
+            source = "prepared_ai" if selected_ids else "rule_fallback"
+            ctx.engine.prepare_plan(payload["day"], selected_ids, source=source)
+            save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["turns"])
+        except Exception as exc:
+            print(f"[LifePlan] prepare failed: {exc}")
+            day = ctx.engine.next_day_key()
+            ctx.engine.prepare_plan(day, source="rule_fallback")
+            save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["turns"])
+        finally:
+            ctx.ai_lock.release()
+
     @app.route('/')
     def index():
         return send_from_directory('.', 'index.html')
 
+    @app.route('/debug/life')
+    def life_debug_page():
+        return send_from_directory('.', 'life_debug.html')
+
     @app.route(f'/{IMAGE_OUTPUT_DIR}/<path:filename>')
     def generated_image(filename):
         return send_from_directory(IMAGE_OUTPUT_DIR, filename)
+
+    @app.route('/resource/<path:filename>')
+    def resource_file(filename):
+        return send_from_directory('resource', filename)
 
     def harvest_ready_images(game_day=None, time_str=None):
         if not ctx.image_lock.acquire(blocking=False):
@@ -47,6 +217,8 @@ def register_routes(app, ctx):
             ctx.memory["image_jobs"] = jobs
             deliveries = []
             for item in completed:
+                source_turn = turn_by_id(item.get("turn_id", ""))
+                delivery_ts = source_turn.get("ts") or item.get("created_at") or item.get("updated_at") or datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
                 update_turn_image(
                     ctx,
                     item.get("turn_id", ""),
@@ -64,7 +236,8 @@ def register_routes(app, ctx):
                     "media_type": item.get("media_type", "image"),
                     "image_caption": item.get("caption", ""),
                     "game_day": game_day or get_game_time()[0],
-                    "game_time": time_str or get_game_time()[3],
+                    "game_time": time_from_ts(delivery_ts, time_str or get_game_time()[3]),
+                    "ts": delivery_ts,
                 }
                 ctx.memory["pending_messages"].append(delivery)
                 deliveries.append(delivery)
@@ -78,7 +251,7 @@ def register_routes(app, ctx):
                     )
             if completed or repr(jobs) != before_snapshot:
                 ctx.memory["pending_messages"] = ctx.memory["pending_messages"][-5:]
-                save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["summaries"])
+                save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["turns"])
             return deliveries
         except Exception as exc:
             print(f"[ImageAPI] harvest failed: {exc}")
@@ -86,7 +259,19 @@ def register_routes(app, ctx):
         finally:
             ctx.image_lock.release()
 
-    def submit_photo_job(source, turn_id="", user_text="", event_desc="", reply=""):
+    def submit_photo_job(source, turn_id="", user_text="", image_description="", event_desc="", ai_prompt="", reply="", image_decision=None):
+        decision = image_decision
+        if decision is None:
+            decision = judge_yoshino_photo(
+                ctx,
+                user_text=user_text,
+                image_description=image_description,
+                event_desc=event_desc,
+                ai_prompt=ai_prompt,
+                reply=reply,
+            )
+        if not isinstance(decision, dict) or not decision.get("should_generate"):
+            return None
         try:
             job = submit_yoshino_photo_task(
                 ctx,
@@ -95,6 +280,7 @@ def register_routes(app, ctx):
                 user_text=user_text,
                 event_desc=event_desc,
                 reply=reply,
+                image_decision=decision,
             )
         except Exception as exc:
             print(f"[ImageAPI] submit failed: {exc}")
@@ -112,11 +298,33 @@ def register_routes(app, ctx):
             )
         return job
 
+    def poll_message_response(item, game_day, game_hour, time_str):
+        item_ts = item.get("ts", "")
+        item_time = item.get("game_time") or time_from_ts(item_ts, time_str)
+        return jsonify({
+            "has_message": True,
+            "reply": item.get("text", ""),
+            "image": item.get("image", ""),
+            "media_type": item.get("media_type", "image"),
+            "image_pending": False,
+            "event_desc": item.get("event_desc", ""),
+            "msg_id": item.get("id", ""),
+            "message_ts": item_ts,
+            "message_time": item_time,
+            "stats": stats_dict(),
+            "mood": ctx.engine.mood,
+            "activity": ctx.engine.activity,
+            "game_time": time_str,
+            "game_day": game_day,
+            "time_desc": time_of_day(game_hour),
+        })
+
     @app.route('/api/chat', methods=['POST'])
     def chat():
 
         data = request.json
         user_msg = data.get('message', '')
+        archive_personal_life_if_due()
 
         # 图片描述（Kimi 视觉皮层）
         image_b64 = data.get('image', '')
@@ -141,41 +349,28 @@ def register_routes(app, ctx):
         res = call_ai(messages, endpoint="chat")
 
         if not res:
-            if not image_b64 and wants_photo(user_msg):
-                reply = "信号刚才抖了一下，不过照片这件事我记下了。那我先试着拍庭院，拍好了再发给您。"
-                ctx.engine.loneliness = max(5, ctx.engine.loneliness - 15)
-                ctx.engine.last_contact = time.time()
-                ctx.memory["pending_messages"] = []
-                turn_id = save_memory(ctx, user_msg, reply)
-                job = submit_photo_job("chat_fallback", turn_id=turn_id, user_text=user_msg, reply=reply)
-                image_pending = bool(job)
-                save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["summaries"])
-                return jsonify({
-                    "reply": reply,
-                    "image": "",
-                    "media_type": "image",
-                    "image_pending": image_pending,
-                    "stats": stats_dict(),
-                    "mood": ctx.engine.mood,
-                    "activity": ctx.engine.activity,
-                    "game_time": get_game_time()[3],
-                    "game_day": get_game_time()[0],
-                    "time_desc": time_of_day(get_game_time()[1])
-                })
             return jsonify({"reply": "（信号好像断了...）", "stats": stats_dict()})
 
         apply_emotional_inertia(res.get("new_stress", ctx.engine.stress), res.get("mood", ctx.engine.mood))
         ctx.engine.energy = clamp(res.get("new_energy", ctx.engine.energy))
         reply = res.get("message_to_user", "...")
-        ctx.engine.apply_plan_update(res.get("plan_update"), user_msg, reply)
-        image_pending = bool(not image_b64 and wants_photo(user_msg) and reply_allows_photo(reply))
+        plan_update = call_plan_judge(user_msg, reply)
+        ctx.engine.apply_plan_update(plan_update, user_msg, reply)
+        image_decision = judge_yoshino_photo(
+            ctx,
+            user_text=user_msg,
+            image_description=image_desc,
+            reply=reply,
+        )
+        image_pending = bool(isinstance(image_decision, dict) and image_decision.get("should_generate"))
+        if image_pending:
+            ctx.engine.note_user_life_request(user_msg, "根据独立生图判断，稍后实际尝试拍摄并分享二次元世界的图片", reply)
+        else:
+            ctx.engine.note_user_life_request(user_msg, "答应把将臣大人的请求记进今天稍后的安排", reply)
 
         # 互动后降低寂寞感
         ctx.engine.loneliness = max(5, ctx.engine.loneliness - 25)
         ctx.engine.last_contact = time.time()
-
-        # 用户发消息说明前端活跃，清空待投递消息
-        ctx.memory["pending_messages"] = []
 
         # 保存记忆
         turn_id = save_memory(
@@ -184,17 +379,25 @@ def register_routes(app, ctx):
             reply,
         )
         if image_pending:
-            job = submit_photo_job("chat", turn_id=turn_id, user_text=user_msg, reply=reply)
+            job = submit_photo_job(
+                "chat",
+                turn_id=turn_id,
+                user_text=user_msg,
+                image_description=image_desc,
+                reply=reply,
+                image_decision=image_decision,
+            )
             image_pending = bool(job)
         handle_memory_updates(ctx, res.get("memory_updates", []), user_msg, reply)
         handle_goal_update(ctx, res.get("goal_update", ""))
-        save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["summaries"])
+        save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["turns"])
 
         return jsonify({
             "reply": reply,
             "image": "",
             "media_type": "image",
             "image_pending": image_pending,
+            "message_time": get_game_time()[3],
             "stats": stats_dict(),
             "mood": ctx.engine.mood,
             "activity": ctx.engine.activity,
@@ -206,12 +409,14 @@ def register_routes(app, ctx):
     @app.route('/api/init', methods=['GET'])
     def init():
 
+        archive_personal_life_if_due()
+        prepare_next_day_if_due()
         # 同步引擎状态到记忆
         ctx.engine.stress = ctx.memory["stats"].get("stress", ctx.engine.stress)
         ctx.engine.energy = ctx.memory["stats"].get("energy", ctx.engine.energy)
 
         game_day, game_hour, _, time_str = get_game_time()
-        pending = ctx.memory.get("pending_messages", [])
+        pending = pending_for_client(delivery_client_id())
         history = [
             {
                 "ts": item.get("ts", ""),
@@ -221,7 +426,7 @@ def register_routes(app, ctx):
                 "media_type": item.get("media_type", "image"),
                 "image_caption": item.get("image_caption", ""),
             }
-            for item in ctx.memory.get("summaries", [])[-50:]
+            for item in ctx.memory.get("turns", [])[-50:]
             if isinstance(item, dict) and ("user" in item or "assistant" in item)
         ]
 
@@ -238,26 +443,17 @@ def register_routes(app, ctx):
 
     @app.route('/api/poll', methods=['GET'])
     def poll():
-        """前端轮询：生活引擎tick + 主动消息检查"""
+        """前端轮询：生活引擎 tick + 独立 proactive_judge 主动消息检查"""
 
-        # 每天深夜写日记（21点后，每天一次，用 _pending_events 中的事件）
         game_day, game_hour, _, time_str = get_game_time()
+        pending = pending_for_client(delivery_client_id())
+        if pending:
+            return poll_message_response(pending[0], game_day, game_hour, time_str)
         ready_images = harvest_ready_images(game_day, time_str)
         if ready_images:
-            item = ready_images[0]
-            return jsonify({
-                "has_message": True,
-                "reply": item.get("text", ""),
-                "image": item.get("image", ""),
-                "media_type": item.get("media_type", "image"),
-                "msg_id": item.get("id", ""),
-                "stats": stats_dict(),
-                "mood": ctx.engine.mood,
-                "activity": ctx.engine.activity,
-                "game_time": time_str,
-                "game_day": game_day,
-                "time_desc": time_of_day(game_hour)
-            })
+            return poll_message_response(ready_images[0], game_day, game_hour, time_str)
+        archive_personal_life_if_due()
+        prepare_next_day_if_due()
         if ctx.ai_lock.acquire(blocking=False):
             try:
                 generate_daily_memory(ctx)
@@ -266,96 +462,61 @@ def register_routes(app, ctx):
             finally:
                 ctx.ai_lock.release()
 
-        if game_hour >= 21 and ctx.last_diary_date != game_day and ctx.ai_lock.acquire(blocking=False):
-            try:
-                write_diary(ctx)
-            except Exception:
-                pass
-            finally:
-                ctx.last_diary_date = game_day
-                ctx.ai_lock.release()
-
         # 推进生活模拟
-        event = ctx.engine.tick()
+        candidate_event = ctx.engine.tick()
 
-        # 没有新事件
-        if event is None:
-            return jsonify({
-                "has_message": False,
-                "stats": stats_dict(),
-                "mood": ctx.engine.mood,
-                "activity": ctx.engine.activity,
-                "game_time": time_str,
-                "game_day": game_day,
-                "time_desc": time_of_day(game_hour)
-            })
-
-        event_desc, ai_prompt, urgency = event
-
-        # 硬事件直接进 self_memories，普通事件进 _pending_events（经过去重）
-        is_hard = event_desc in {"久违的晴天，空气里还有雨水的味道", "今天下了大雪，神社的屋顶都白了",
-                                  "新学期开始了"}
-        # 也匹配祭典和考试相关
-        if not is_hard:
-            is_hard = "祭" in event_desc or event_desc.startswith("考试周") or event_desc.startswith("今天是")
-
-        if is_hard:
-            hw_text = f"{game_day}：{event_desc}"
-            existing_hw = {e.get("text", "") for e in ctx.memory.get("self_memories", [])}
-            if hw_text not in existing_hw:
-                ctx.memory["self_memories"].append({
-                    "text": hw_text,
-                    "ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
-                })
-        else:
-            # 普通事件去重后进待写缓存
-            entry_text = f"{game_day} {time_of_day(game_hour)}：{event_desc}"
-            pending = ctx.memory.get("_pending_events", [])
-            if not _is_duplicate(entry_text, pending):
-                pending.append({"text": entry_text, "ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S")})
-                ctx.memory["_pending_events"] = pending
-
-        # 害羞过滤器：芳乃不一定每次都想说
-        if not ctx.engine.should_message(urgency):
-            return jsonify({
-                "has_message": False,
-                "stats": stats_dict(),
-                "mood": ctx.engine.mood,
-                "activity": ctx.engine.activity,
-                "game_time": time_str,
-                "game_day": game_day,
-                "time_desc": time_of_day(game_hour)
-            })
+        if not should_call_proactive_judge(candidate_event, game_hour):
+            return no_poll_message_response(game_day, game_hour, time_str)
 
         # 并发锁：如果上一次 AI 调用还在进行中，跳过本次
         if not ctx.ai_lock.acquire(blocking=False):
-            return jsonify({
-                "has_message": False,
-                "stats": stats_dict(),
-                "mood": ctx.engine.mood,
-                "activity": ctx.engine.activity,
-                "game_time": time_str,
-                "game_day": game_day,
-                "time_desc": time_of_day(game_hour)
-            })
+            return no_poll_message_response(game_day, game_hour, time_str)
 
         try:
-            # 芳乃决定主动发消息了
-            ctx.engine.last_proactive = time.time()
+            judge_prompt = build_proactive_judge_prompt(ctx, candidate_event)
+            decision = call_ai(
+                [{"role": "user", "content": judge_prompt}],
+                enable_thinking=False,
+                endpoint="proactive_judge",
+            )
+            mark_proactive_judge_checked(decision, candidate_event)
+            if not isinstance(decision, dict) or not decision.get("should_message"):
+                save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["turns"])
+                return no_poll_message_response(game_day, game_hour, time_str)
+
+            event_desc = (decision.get("event_desc") or "").strip()
+            ai_prompt = (decision.get("message_intent") or "").strip()
+            reason_type = (decision.get("reason_type") or "quiet_share").strip()
+            if not event_desc and candidate_event:
+                event_desc = candidate_event.get("event_desc", "")
+            if not ai_prompt and candidate_event:
+                ai_prompt = candidate_event.get("ai_prompt", "")
+            if not event_desc:
+                event_desc = {
+                    "miss_user": "安静下来时想起将臣大人",
+                    "follow_up": "想接着刚才的话再说一点",
+                    "quiet_share": "想分享此刻的小事",
+                    "life_event": "想把此刻的生活告诉将臣大人",
+                }.get(reason_type, "想主动找将臣大人说话")
+            if not ai_prompt:
+                ai_prompt = decision.get("reason", "") or "请围绕这次主动开口的意图，自然、克制地发一条消息。"
+
             proactive_context = build_proactive_context(ctx, event_desc, ai_prompt)
 
             active_prompt = (
                 f"【重要】现在你想主动找将臣大人说话。\n"
                 f"现在是 {game_day} {time_of_day(game_hour)} {time_str}。\n"
+                f"主动判断类型：{reason_type}\n"
                 f"原因：{event_desc}\n"
-                f"{ai_prompt}\n"
+                f"这次开口的核心意图：{ai_prompt}\n"
+                f"判断理由：{decision.get('reason', '')}\n"
                 f"{ctx.engine.task_context_text()}\n"
                 f"【与这次主动话题相关的最近记忆】\n{proactive_context}\n"
                 f"你现在的心情是{ctx.engine.mood}。\n"
                 f"注意：你是主动发起聊天的人。请根据此刻的时段自然地开场（不要晚上说中午好之类）。直接输出JSON，message_to_user 是你主动说的话。\n"
                 f"如果相关记忆显示这个话题刚聊过，就不要当成第一次提起；请写成延续、补充或又想起，例如“刚才说到……我后来又看了一眼”。如果没有相关记忆，就自然开启新话题。\n"
                 f"主动开场只围绕一个主话题说，不要一次塞进三四件事；可以害羞，但不要自我否定、不要说“请忘掉/当作没听到/真是不知廉耻”。如果是因为想念或想分享生活而开口，要带一点恋人间的期待，比如想让他知道、想听他怎么说、想把此刻留给他。\n"
-                f"要求: 必须以JSON格式回复，包含 persona 要求的全部字段；没有计划变更时 plan_update={{\"type\":\"none\",\"accepted\":false}}。"
+                f"要求: 必须以JSON格式回复，包含 persona 要求的全部字段。"
             )
 
             messages = [
@@ -365,23 +526,25 @@ def register_routes(app, ctx):
             res = call_ai(messages, endpoint="proactive")
 
             if not res:
-                return jsonify({
-                    "has_message": False,
-                    "stats": stats_dict(),
-                    "mood": ctx.engine.mood,
-                    "activity": ctx.engine.activity,
-                    "game_time": time_str,
-                    "game_day": game_day,
-                    "time_desc": time_of_day(game_hour)
-                })
+                return no_poll_message_response(game_day, game_hour, time_str)
 
             apply_emotional_inertia(res.get("new_stress", ctx.engine.stress), res.get("mood", ctx.engine.mood))
             ctx.engine.energy = clamp(res.get("new_energy", ctx.engine.energy))
             reply = res.get("message_to_user", "")
-            ctx.engine.apply_plan_update(res.get("plan_update"), event_desc, reply)
-            image_pending = bool(proactive_event_wants_photo(event_desc, ai_prompt) and reply_allows_photo(reply))
+            if not reply.strip():
+                return no_poll_message_response(game_day, game_hour, time_str)
+            image_decision = None
+            if decision.get("allow_image_judge"):
+                image_decision = judge_yoshino_photo(
+                    ctx,
+                    event_desc=event_desc,
+                    ai_prompt=ai_prompt,
+                    reply=reply,
+                )
+            image_pending = bool(isinstance(image_decision, dict) and image_decision.get("should_generate"))
 
             ctx.engine.loneliness = max(5, ctx.engine.loneliness - 20)
+            ctx.engine.last_proactive = time.time()
             ctx.engine.last_contact = time.time()
 
             turn_id = save_memory(
@@ -394,21 +557,49 @@ def register_routes(app, ctx):
 
             # 持久化待投递消息（防止前端丢失）
             msg_id = str(int(time.time() * 1000))
+            message_ts = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
             ctx.memory["pending_messages"].append({
                 "id": msg_id,
                 "text": reply,
                 "image": "",
                 "media_type": "image",
                 "event_desc": event_desc,
+                "reason_type": reason_type,
+                "message_intent": ai_prompt,
+                "judge_reason": decision.get("reason", ""),
                 "game_day": game_day,
-                "game_time": time_str
+                "game_time": time_str,
+                "ts": message_ts,
             })
+            used_candidate_event = bool(
+                candidate_event and (
+                    reason_type == "life_event"
+                    or event_desc == candidate_event.get("event_desc", "")
+                )
+            )
+            if used_candidate_event:
+                ctx.engine.commit_life_candidate(candidate_event)
+                hard = is_hard_life_event(event_desc)
+                queue_life_event(
+                    ctx,
+                    day=game_day,
+                    period=time_of_day(game_hour),
+                    kind=life_event_kind(event_desc, hard),
+                    text=event_desc,
+                )
             if image_pending:
-                job = submit_photo_job("proactive", turn_id=turn_id, event_desc=event_desc, reply=reply)
+                job = submit_photo_job(
+                    "proactive",
+                    turn_id=turn_id,
+                    event_desc=event_desc,
+                    ai_prompt=ai_prompt,
+                    reply=reply,
+                    image_decision=image_decision,
+                )
                 image_pending = bool(job)
             # 只保留最近 5 条未投递
             ctx.memory["pending_messages"] = ctx.memory["pending_messages"][-5:]
-            save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["summaries"])
+            save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["turns"])
 
             return jsonify({
                 "has_message": True,
@@ -418,6 +609,8 @@ def register_routes(app, ctx):
                 "image_pending": image_pending,
                 "event_desc": event_desc,
                 "msg_id": msg_id,
+                "message_ts": message_ts,
+                "message_time": time_str,
                 "stats": stats_dict(),
                 "mood": ctx.engine.mood,
                 "activity": ctx.engine.activity,
@@ -440,8 +633,9 @@ def register_routes(app, ctx):
             "game_time": time_str,
             "game_day": game_day,
             "time_desc": time_of_day(game_hour),
-            "recent_turn_count": len(ctx.memory.get("summaries", [])),
+            "recent_turn_count": len(ctx.memory.get("turns", [])),
             "recent_events": ctx.engine.recent_events[-5:] if ctx.engine.recent_events else [],
+            "vector_memory": ctx.vector_memory.status() if getattr(ctx, "vector_memory", None) else {"enabled": False},
             "world": {
                 "weather": ctx.engine.weather_engine.current,
                 "atmosphere": {k: round(v, 3) for k, v in ctx.engine.world.dimensions.items()},
@@ -453,18 +647,131 @@ def register_routes(app, ctx):
             "life": ctx.engine.debug_life_state()
         })
 
+    def recent_prompt_debug(limit=8):
+        path = Path("debug") / "prompts" / f"{datetime.now().strftime('%Y-%m-%d')}.jsonl"
+        if not path.exists():
+            return []
+        rows = []
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()[-80:]
+        except Exception:
+            return []
+        for line in reversed(lines):
+            if len(rows) >= limit:
+                break
+            try:
+                item = json.loads(line)
+            except Exception:
+                continue
+            raw_response = item.get("raw_response", "") or ""
+            if not isinstance(raw_response, str):
+                raw_response = json.dumps(raw_response, ensure_ascii=False)
+            rows.append({
+                "ts": item.get("ts", ""),
+                "endpoint": item.get("endpoint", ""),
+                "expect_json": item.get("expect_json", True),
+                "parsed_json": item.get("parsed_json"),
+                "error": item.get("error", ""),
+                "raw_response": raw_response[:220],
+            })
+        return list(reversed(rows))
+
+    @app.route('/api/debug/life', methods=['GET'])
+    def debug_life_snapshot():
+        """只读调试快照：不 tick、不投递、不 ack。"""
+        game_day, game_hour, _, time_str = get_game_time()
+        life = ctx.engine.debug_life_state()
+        pending_events = ctx.memory.get("_pending_events", [])
+        turns = ctx.memory.get("turns", [])
+        return jsonify({
+            "ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
+            "clock": {
+                "game_day": game_day,
+                "game_time": time_str,
+                "time_desc": time_of_day(game_hour),
+            },
+            "engine": {
+                "activity": ctx.engine.activity,
+                "mood": ctx.engine.mood,
+                "mood_counter": ctx.engine.mood_counter,
+                "stress": round(ctx.engine.stress, 2),
+                "energy": round(ctx.engine.energy, 2),
+                "loneliness": round(ctx.engine.loneliness, 2),
+                "last_event_time": ctx.engine.last_event_time,
+                "last_proactive": ctx.engine.last_proactive,
+                "last_proactive_judge": getattr(ctx.engine, "last_proactive_judge", 0),
+                "next_proactive_judge_after": getattr(ctx.engine, "next_proactive_judge_after", 0),
+            },
+            "world": {
+                "weather": ctx.engine.weather_engine.current,
+                "season": ctx.engine.calendar.get_season(),
+                "weekday": ctx.engine.calendar.get_weekday_jp(),
+                "atmosphere": {k: round(v, 3) for k, v in ctx.engine.world.dimensions.items()},
+                "stress_baseline": ctx.engine.stress_baseline,
+                "energy_modifier": round(ctx.engine.energy_modifier, 3),
+            },
+            "life": life,
+            "delivery": {
+                "pending_messages": ctx.memory.get("pending_messages", []),
+                "image_jobs": ctx.memory.get("image_jobs", [])[-10:],
+            },
+            "memory": {
+                "pending_events": pending_events[-20:],
+                "self_memories": ctx.memory.get("self_memories", [])[-8:],
+                "daily_memories": ctx.memory.get("daily_memories", [])[-8:],
+                "recent_turns": turns[-12:],
+                "counts": {
+                    "turns": len(turns),
+                    "pending_events": len(pending_events),
+                    "self_memories": len(ctx.memory.get("self_memories", [])),
+                    "daily_memories": len(ctx.memory.get("daily_memories", [])),
+                    "pending_messages": len(ctx.memory.get("pending_messages", [])),
+                    "image_jobs": len(ctx.memory.get("image_jobs", [])),
+                },
+            },
+            "vector_memory": ctx.vector_memory.status() if getattr(ctx, "vector_memory", None) else {"enabled": False},
+            "recent_ai_calls": recent_prompt_debug(),
+        })
+
     @app.route('/api/ack', methods=['POST'])
     def ack():
         """前端确认收到主动消息，从待投递队列中移除"""
         data = request.json
         msg_id = data.get('msg_id', '')
+        client_id = (data.get("client_id") or "").strip()
         if msg_id:
-            ctx.memory["pending_messages"] = [
-                m for m in ctx.memory.get("pending_messages", [])
-                if m.get("id") != msg_id
-            ]
-            save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["summaries"])
+            if client_id:
+                for item in ctx.memory.get("pending_messages", []):
+                    if item.get("id") != msg_id:
+                        continue
+                    acked = item.setdefault("acked_clients", [])
+                    if client_id not in acked:
+                        acked.append(client_id)
+                    item["acked_clients"] = acked[-20:]
+            else:
+                ctx.memory["pending_messages"] = [
+                    m for m in ctx.memory.get("pending_messages", [])
+                    if m.get("id") != msg_id
+                ]
+            save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["turns"])
         return jsonify({"ok": True})
+
+    def call_plan_judge(user_msg, yoshino_reply):
+        """调用独立的 plan judge AI，判断是否需要计划变更。"""
+        if not user_msg or not user_msg.strip():
+            return {"type": "none", "accepted": False}
+        prompt = build_plan_judge_prompt(ctx, user_msg, yoshino_reply)
+        try:
+            result = call_ai(
+                [{"role": "user", "content": prompt}],
+                enable_thinking=False,
+                endpoint="plan_judge",
+            )
+        except Exception:
+            return {"type": "none", "accepted": False}
+        if isinstance(result, dict) and result.get("type"):
+            return result
+        return {"type": "none", "accepted": False}
 
     def apply_emotional_inertia(ai_stress, ai_mood):
         """情绪惯性：stress 平滑过渡 + mood 概率切换"""
@@ -494,4 +801,3 @@ def register_routes(app, ctx):
 
     def clamp(v, lo=5, hi=95):
         return max(lo, min(hi, int(v)))
-

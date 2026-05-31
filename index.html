@@ -47,9 +47,13 @@ body {
 .header .avatar-box {
     width: 40px; height: 40px; border-radius: 6px;
     background: linear-gradient(135deg, #f9d3e2, #e8b4c8);
+    background-size: cover;
+    background-position: center;
     display: flex; align-items: center; justify-content: center;
     font-size: 22px;
     flex-shrink: 0;
+    overflow: hidden;
+    cursor: pointer;
 }
 
 .header .info { flex: 1; min-width: 0; }
@@ -163,6 +167,10 @@ body {
     flex-shrink: 0;
     display: flex; align-items: center; justify-content: center;
     font-size: 22px;
+    background-size: cover;
+    background-position: center;
+    overflow: hidden;
+    cursor: pointer;
 }
 .msg-row.other .avatar { background: linear-gradient(135deg, #f9d3e2, #e8b4c8); }
 .msg-row.me .avatar { background: linear-gradient(135deg, #87ceeb, #5ba0d0); }
@@ -239,8 +247,62 @@ body {
 }
 
 /* 气泡内的图片 */
-.bubble-img { cursor: pointer; transition: opacity 0.2s; }
-.bubble-img:hover { opacity: 0.85; }
+.media-wrap { max-width: 68%; }
+.media-card {
+    display: inline-block;
+    max-width: 220px;
+    background: transparent;
+    line-height: 0;
+}
+.bubble-img {
+    max-width: 220px;
+    max-height: 360px;
+    object-fit: contain;
+    border-radius: 6px;
+    display: block;
+    cursor: zoom-in;
+    transition: opacity 0.2s;
+}
+.bubble-img:hover { opacity: 0.9; }
+.bubble-video {
+    max-width: 220px;
+    max-height: 360px;
+    border-radius: 6px;
+    display: block;
+    background: #000;
+}
+
+.media-viewer {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.92);
+    z-index: 1000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+}
+.media-viewer.show { display: flex; }
+.media-viewer img {
+    max-width: 96vw;
+    max-height: 92vh;
+    object-fit: contain;
+    border-radius: 4px;
+}
+.media-viewer-close {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.18);
+    color: #fff;
+    font-size: 24px;
+    line-height: 36px;
+    cursor: pointer;
+}
 
 /* --- 底部输入栏 --- */
 .input-bar {
@@ -393,6 +455,7 @@ body {
 
     <!-- 输入栏 -->
     <input type="file" id="imageInput" accept="image/*,video/*" style="display:none" onchange="onFilePicked(event)">
+    <input type="file" id="avatarInput" accept="image/*" style="display:none" onchange="onAvatarPicked(event)">
     <div class="input-bar">
         <button class="btn" title="表情" onclick="event.stopPropagation(); emojiPicker.classList.contains('show') ? closeEmojiPicker() : openEmojiPicker()">😊</button>
         <button class="btn" title="发图片" onclick="document.getElementById('imageInput').click()">＋</button>
@@ -402,6 +465,10 @@ body {
 </div>
 
 <div class="toast" id="toast"></div>
+<div class="media-viewer" id="mediaViewer" onclick="closeMediaViewer()">
+    <button class="media-viewer-close" type="button" onclick="event.stopPropagation(); closeMediaViewer()">×</button>
+    <img id="mediaViewerImg" src="" alt="">
+</div>
 
 <!-- Emoji 选择面板 -->
 <div class="emoji-picker" id="emojiPicker">
@@ -440,9 +507,68 @@ const emojiTabs = document.getElementById('emojiTabs');
 const emojiGrid = document.getElementById('emojiGrid');
 let currentEmojiCat = '';
 
+const DEFAULT_AVATARS = {
+    other: '/generated_images/avatar_yoshino.webp',
+    me: '/generated_images/avatar_user.jpg',
+};
+const AVATAR_STORAGE_KEY = 'yoshino_chat_avatars';
+let avatarTargetSide = 'other';
+let avatarUrls = loadAvatarUrls();
+
 // ========== 图片/视频发送 ==========
 let currentMediaBase64 = '';   // base64（含 data:... 前缀）
 let currentMediaType = '';     // 'image' 或 'video'
+
+function loadAvatarUrls() {
+    try {
+        return Object.assign({}, DEFAULT_AVATARS, JSON.parse(localStorage.getItem(AVATAR_STORAGE_KEY) || '{}'));
+    } catch(e) {
+        return Object.assign({}, DEFAULT_AVATARS);
+    }
+}
+
+function saveAvatarUrls() {
+    try { localStorage.setItem(AVATAR_STORAGE_KEY, JSON.stringify(avatarUrls)); } catch(e) {}
+}
+
+function applyAvatarToElement(el, side) {
+    if (!el) return;
+    const url = avatarUrls[side] || DEFAULT_AVATARS[side];
+    el.textContent = '';
+    el.style.backgroundImage = `url("${url}")`;
+    el.style.backgroundSize = 'cover';
+    el.style.backgroundPosition = 'center';
+    el.title = '点击修改头像';
+    el.onclick = (event) => {
+        event.stopPropagation();
+        chooseAvatar(side);
+    };
+}
+
+function applyAllAvatars() {
+    applyAvatarToElement(document.querySelector('.header .avatar-box'), 'other');
+    document.querySelectorAll('.msg-row.other .avatar').forEach(el => applyAvatarToElement(el, 'other'));
+    document.querySelectorAll('.msg-row.me .avatar').forEach(el => applyAvatarToElement(el, 'me'));
+}
+
+function chooseAvatar(side) {
+    avatarTargetSide = side === 'me' ? 'me' : 'other';
+    const input = document.getElementById('avatarInput');
+    if (input) input.click();
+}
+
+function onAvatarPicked(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = function() {
+        avatarUrls[avatarTargetSide] = reader.result;
+        saveAvatarUrls();
+        applyAllAvatars();
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+}
 
 function onFilePicked(e) {
     const file = e.target.files[0];
@@ -558,6 +684,12 @@ let isPolling = false;
 let lastMessageTime = null;
 let lastMessageDay = null;
 let isRestoringHistory = false;
+const DELIVERY_CLIENT_KEY = 'yoshino_delivery_tab_id';
+let deliveryClientId = sessionStorage.getItem(DELIVERY_CLIENT_KEY);
+if (!deliveryClientId) {
+    deliveryClientId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : `tab_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+    sessionStorage.setItem(DELIVERY_CLIENT_KEY, deliveryClientId);
+}
 
 // ========== localStorage ==========
 const STORAGE_KEY = 'yoshino_chat_history';
@@ -571,8 +703,8 @@ function saveMessages() {
         const timestamp = row.dataset.timestamp || '';
         const dateStr = row.dataset.gameDay || '';
         const bubble = row.querySelector('.bubble');
-        const imgEl = bubble ? bubble.querySelector('img.bubble-img') : null;
-        const vidEl = bubble ? bubble.querySelector('video.bubble-video') : null;
+        const imgEl = row.querySelector('img.bubble-img');
+        const vidEl = row.querySelector('video.bubble-video');
         const mediaSrc = imgEl ? imgEl.src : (vidEl ? vidEl.src : '');
         const mediaT = vidEl ? 'video' : 'image';
         // 纯文本
@@ -624,6 +756,28 @@ function dayFromIso(ts, fallbackDay) {
     return `${Number(m[1])}月${Number(m[2])}日`;
 }
 
+function splitReplyParts(text) {
+    text = String(text || '');
+    let parts = text.split('|||');
+    if (parts.length === 1) {
+        const slashParts = text.split('//').map(p => p.trim()).filter(Boolean);
+        if (slashParts.length > 1) parts = slashParts;
+    }
+    return parts.map(p => p.trim()).filter(Boolean);
+}
+
+function addYoshinoReplyInstant(text, gameDay, timestamp, mediaSrc, mediaType) {
+    const parts = splitReplyParts(text);
+    if (parts.length === 0) {
+        if (mediaSrc) addBubble('', 'other', timestamp || null, gameDay, mediaSrc, mediaType || 'image');
+        return;
+    }
+    parts.forEach((part, i) => {
+        const attachMedia = mediaSrc && i === parts.length - 1;
+        addBubble(part, 'other', timestamp || null, gameDay, attachMedia ? mediaSrc : null, mediaType || 'image');
+    });
+}
+
 function renderServerHistory(history, fallbackDay) {
     if (!Array.isArray(history) || history.length === 0) return false;
     isRestoringHistory = true;
@@ -636,7 +790,7 @@ function renderServerHistory(history, fallbackDay) {
                 addBubble(String(turn.user).trim(), 'me', ts, day);
             }
             if ((turn.assistant && String(turn.assistant).trim()) || turn.image) {
-                addBubble(String(turn.assistant || '').trim(), 'other', ts, day, turn.image || null, turn.media_type || 'image');
+                addYoshinoReplyInstant(String(turn.assistant || '').trim(), day, ts, turn.image || null, turn.media_type || 'image');
             }
         });
     } finally {
@@ -644,6 +798,22 @@ function renderServerHistory(history, fallbackDay) {
     }
     saveMessages();
     return true;
+}
+
+function hasRenderedOtherMessage(text, mediaSrc) {
+    const expectedText = String(text || '').trim();
+    const expectedMedia = String(mediaSrc || '');
+    const rows = chatArea.querySelectorAll('.msg-row.other');
+    for (const row of rows) {
+        const bubble = row.querySelector('.bubble');
+        const renderedText = bubble ? bubble.textContent.trim() : '';
+        const media = row.querySelector('img.bubble-img,video.bubble-video');
+        const renderedMedia = media ? media.src : '';
+        const sameText = expectedText && renderedText === expectedText;
+        const sameMedia = expectedMedia && (renderedMedia.endsWith(expectedMedia) || renderedMedia === expectedMedia);
+        if ((expectedText ? sameText : true) && (expectedMedia ? sameMedia : true)) return true;
+    }
+    return false;
 }
 
 function showToast(msg) {
@@ -760,6 +930,12 @@ function addEventTag(text) {
     chatArea.appendChild(div);
 }
 
+function resetChatArea() {
+    chatArea.innerHTML = '';
+    lastMessageTime = null;
+    lastMessageDay = null;
+}
+
 function addBubble(text, side, timestamp, dateStr, mediaBase64, mediaType) {
     const ts = timestamp || timeStr();
     const date = dateStr || currentDateStr;
@@ -824,6 +1000,117 @@ function addBubble(text, side, timestamp, dateStr, mediaBase64, mediaType) {
 }
 
 // ========== 顶栏状态切换 ==========
+function createAvatar(side) {
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    applyAvatarToElement(avatar, side);
+    return avatar;
+}
+
+function createMediaNode(mediaSrc, mediaType) {
+    if (mediaType === 'video') {
+        const vid = document.createElement('video');
+        vid.src = mediaSrc;
+        vid.controls = true;
+        vid.className = 'bubble-video';
+        vid.setAttribute('playsinline', '');
+        vid.preload = 'metadata';
+        return vid;
+    }
+    const img = document.createElement('img');
+    img.src = mediaSrc;
+    img.className = 'bubble-img';
+    img.loading = 'lazy';
+    img.onclick = () => openMediaViewer(mediaSrc);
+    return img;
+}
+
+function openMediaViewer(src) {
+    const viewer = document.getElementById('mediaViewer');
+    const img = document.getElementById('mediaViewerImg');
+    if (!viewer || !img || !src) return;
+    img.src = src;
+    viewer.classList.add('show');
+}
+
+function closeMediaViewer() {
+    const viewer = document.getElementById('mediaViewer');
+    const img = document.getElementById('mediaViewerImg');
+    if (!viewer || !img) return;
+    viewer.classList.remove('show');
+    img.src = '';
+}
+
+function addBubble(text, side, timestamp, dateStr, mediaBase64, mediaType) {
+    const ts = timestamp || timeStr();
+    const date = dateStr || currentDateStr;
+    const showTs = shouldShowTime(date, ts);
+    if (showTs) {
+        lastMessageTime = ts;
+        lastMessageDay = date;
+        const divider = document.createElement('div');
+        divider.className = 'time-divider';
+        divider.innerHTML = `<span>${dayTimeStr(date, ts)}</span>`;
+        chatArea.appendChild(divider);
+    }
+
+    const textOnly = String(text || '').trim();
+    const isMediaLabel = textOnly.startsWith('锛堝彂鏉ヤ簡涓€寮?') || textOnly.startsWith('锛堝彂鏉ヤ簡涓€娈?');
+
+    if (textOnly && !isMediaLabel) {
+        const row = document.createElement('div');
+        row.className = `msg-row ${side}`;
+        row.dataset.timestamp = ts;
+        row.dataset.gameDay = date;
+        const wrap = document.createElement('div');
+        wrap.className = 'bubble-wrap';
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble';
+        bubble.textContent = textOnly;
+        wrap.appendChild(bubble);
+        row.appendChild(createAvatar(side));
+        row.appendChild(wrap);
+        chatArea.appendChild(row);
+    }
+
+    if (mediaBase64) {
+        const row = document.createElement('div');
+        row.className = `msg-row ${side}`;
+        row.dataset.timestamp = ts;
+        row.dataset.gameDay = date;
+        const wrap = document.createElement('div');
+        wrap.className = 'bubble-wrap media-wrap';
+        const card = document.createElement('div');
+        card.className = 'media-card';
+        card.appendChild(createMediaNode(mediaBase64, mediaType || 'image'));
+        wrap.appendChild(card);
+        row.appendChild(createAvatar(side));
+        row.appendChild(wrap);
+        chatArea.appendChild(row);
+    }
+
+    scrollToBottom();
+    if (!isRestoringHistory) saveMessages();
+}
+
+function hasRenderedOtherMessage(text, mediaSrc) {
+    const expectedText = String(text || '').trim();
+    const expectedMedia = String(mediaSrc || '');
+    let textMatched = !expectedText;
+    let mediaMatched = !expectedMedia;
+    const rows = chatArea.querySelectorAll('.msg-row.other');
+    for (const row of rows) {
+        const bubble = row.querySelector('.bubble');
+        const renderedText = bubble ? bubble.textContent.trim() : '';
+        const media = row.querySelector('img.bubble-img,video.bubble-video');
+        const renderedMedia = media ? media.src : '';
+        if (expectedText && renderedText === expectedText) textMatched = true;
+        if (expectedMedia && (renderedMedia.endsWith(expectedMedia) || renderedMedia === expectedMedia)) mediaMatched = true;
+        if (textMatched && mediaMatched) return true;
+    }
+    return textMatched && mediaMatched;
+}
+
 let typingTimer = null;
 
 function setTyping(typing) {
@@ -913,7 +1200,7 @@ async function flushMessages() {
         const data = await res.json();
         setTyping(false);
         await new Promise(r => setTimeout(r, 1500));
-        await showYoshinoReply(data.reply, data.game_day, data.image || null, data.media_type || 'image');
+        await showYoshinoReply(data.reply, data.game_day, data.image || null, data.media_type || 'image', data.message_time || data.game_time || null);
         updateStats(data);
         if (data.game_time) updateGameTime(data.game_time, data.game_day);
     } catch (e) {
@@ -942,18 +1229,17 @@ function resetIdle() {
 }
 
 // 芳乃回复拆多条，依次弹出，全部弹出后 resolve
-function showYoshinoReply(text, gameDay, mediaSrc, mediaType) {
+function showYoshinoReply(text, gameDay, mediaSrc, mediaType, messageTime) {
     return new Promise(resolve => {
         text = text || '';
-        let parts = text.split('|||');
+        let parts = splitReplyParts(text);
         // 单条时兼容模型偶尔用的 // 分隔符
         if (parts.length === 1) {
             const slashParts = text.split('//').map(p => p.trim()).filter(Boolean);
             if (slashParts.length > 1) parts = slashParts;
         }
-        parts = parts.map(p => p.trim()).filter(Boolean);
         if (parts.length === 0) {
-            if (mediaSrc) addBubble('', 'other', null, gameDay, mediaSrc, mediaType || 'image');
+            if (mediaSrc) addBubble('', 'other', messageTime || null, gameDay, mediaSrc, mediaType || 'image');
             resolve();
             return;
         }
@@ -963,7 +1249,7 @@ function showYoshinoReply(text, gameDay, mediaSrc, mediaType) {
             if (!trimmed) { done++; return; }
             setTimeout(() => {
                 const attachMedia = mediaSrc && i === parts.length - 1;
-                addBubble(trimmed, 'other', null, gameDay, attachMedia ? mediaSrc : null, mediaType || 'image');
+                addBubble(trimmed, 'other', messageTime || null, gameDay, attachMedia ? mediaSrc : null, mediaType || 'image');
                 done++;
                 if (done >= parts.length) resolve();
             }, i * 1500);
@@ -977,22 +1263,24 @@ async function pollProactive() {
     isPolling = true;
 
     try {
-        const res = await fetch('/api/poll');
+        const res = await fetch(`/api/poll?client_id=${encodeURIComponent(deliveryClientId)}`);
         const data = await res.json();
 
         updateStats(data);
         if (data.game_time) updateGameTime(data.game_time, data.game_day);
 
         if (data.has_message) {
-            if (data.event_desc) addEventTag(data.event_desc);
-            showYoshinoReply(data.reply, data.game_day, data.image || null, data.media_type || 'image');
-            // ack 确认接收，防止服务端重复投递
+            if (!hasRenderedOtherMessage(data.reply, data.image || '')) {
+                if (data.event_desc) addEventTag(data.event_desc);
+                await showYoshinoReply(data.reply, data.game_day, data.image || null, data.media_type || 'image', data.message_time || data.game_time || null);
+            }
+            // 气泡已经显示或本页已有同一消息后，才确认收到。
             if (data.msg_id) {
-                fetch('/api/ack', {
+                await fetch('/api/ack', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({msg_id: data.msg_id})
-                }).catch(() => {});
+                    body: JSON.stringify({msg_id: data.msg_id, client_id: deliveryClientId})
+                });
             }
         }
     } catch (e) {}
@@ -1016,15 +1304,19 @@ async function init() {
 
     // 从服务器初始化
     try {
-        const res = await fetch('/api/init');
+        const res = await fetch(`/api/init?client_id=${encodeURIComponent(deliveryClientId)}`);
         const data = await res.json();
         updateStats(data);
         if (data.game_time) {
             updateGameTime(data.game_time, data.game_day);
             addTimeDivider(`${data.game_day} · ${data.time_desc} ${data.game_time}`);
         }
-        const restoredFromServer = saved.length === 0 && renderServerHistory(data.history, data.game_day);
-        if (saved.length === 0 && !restoredFromServer) {
+        if (Array.isArray(data.history) && data.history.length > 0) {
+            resetChatArea();
+            if (data.game_time) addTimeDivider(`${data.game_day} 路 ${data.time_desc} ${data.game_time}`);
+        }
+        const restoredFromServer = renderServerHistory(data.history, data.game_day);
+        if (!restoredFromServer && saved.length === 0) {
             addBubble('将臣大人，您终于来看我了...', 'other', null, data.game_day || 1);
         } else {
             updateStats(data);
@@ -1033,14 +1325,16 @@ async function init() {
         // 补投递：之前错过的主动消息
         if (data.pending_messages && data.pending_messages.length > 0) {
             for (const pm of data.pending_messages) {
-                if (pm.event_desc) addEventTag(pm.event_desc);
-                await showYoshinoReply(pm.text || '', pm.game_day, pm.image || null, pm.media_type || 'image');
+                if (!hasRenderedOtherMessage(pm.text || '', pm.image || '')) {
+                    if (pm.event_desc) addEventTag(pm.event_desc);
+                    await showYoshinoReply(pm.text || '', pm.game_day, pm.image || null, pm.media_type || 'image', pm.game_time || timeFromIso(pm.ts) || null);
+                }
                 // ack 确认接收
                 if (pm.id) {
                     fetch('/api/ack', {
                         method: 'POST',
                         headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({msg_id: pm.id})
+                        body: JSON.stringify({msg_id: pm.id, client_id: deliveryClientId})
                     }).catch(() => {});
                 }
             }
@@ -1080,8 +1374,14 @@ document.addEventListener('click', (e) => {
 });
 
 // ========== 启动 ==========
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeMediaViewer();
+});
+
 timeLabel.textContent = new Date().toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit'});
+applyAllAvatars();
 init().then(() => {
+    applyAllAvatars();
     setInterval(pollProactive, 30000);
 });
 </script>
