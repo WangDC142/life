@@ -757,7 +757,7 @@ def register_routes(app, ctx):
         return jsonify({"ok": True})
 
     def call_plan_judge(user_msg, yoshino_reply):
-        """调用独立的 plan judge AI，判断是否需要计划变更。"""
+        """调用独立的 plan judge AI，判断计划变更 + 管理未来约定。"""
         if not user_msg or not user_msg.strip():
             return {"type": "none", "accepted": False}
         prompt = build_plan_judge_prompt(ctx, user_msg, yoshino_reply)
@@ -769,6 +769,26 @@ def register_routes(app, ctx):
             )
         except Exception:
             return {"type": "none", "accepted": False}
+
+        if isinstance(result, dict):
+            # Process cancel first, then create (for change-date scenarios)
+            cancel = result.get("cancel_future_commitment")
+            if isinstance(cancel, dict) and (cancel.get("date") or cancel.get("slot_hint")):
+                ctx.engine.cancel_future_commitment(
+                    cancel.get("date", ""),
+                    cancel.get("slot_hint", ""),
+                    cancel.get("title", ""),
+                )
+            fc = result.get("future_commitment")
+            if isinstance(fc, dict) and fc.get("date") and fc.get("title"):
+                ctx.engine.add_future_commitment(
+                    fc["date"],
+                    fc.get("slot_hint", "flexible"),
+                    fc["title"],
+                    fc.get("detail", ""),
+                    "user_request",
+                )
+
         if isinstance(result, dict) and result.get("type"):
             return result
         return {"type": "none", "accepted": False}

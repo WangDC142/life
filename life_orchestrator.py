@@ -4,6 +4,7 @@ Produces TodaySnapshot on demand. Does NOT touch engine mood/weather/world field
 """
 
 import random
+import re
 import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
@@ -70,6 +71,18 @@ class PlanModification:
 
 
 @dataclass
+class FutureCommitment:
+    id: str                    # uuid
+    date: str                  # "06月02日"
+    slot_hint: str             # task_id 或 "flexible"
+    title: str
+    detail: str
+    source: str = "user_request"
+    created_at: str = ""
+    fulfilled: bool = False
+
+
+@dataclass
 class InterruptionRecord:
     """Read-only record of a user interruption."""
     task_id: str
@@ -126,6 +139,7 @@ class LifeOrchestrator:
         self.active_threads: list[ThreadProgress] = []
         self.background_thread: Optional[ThreadProgress] = None
         self.plan_modifications: list[PlanModification] = []
+        self.future_commitments: list[FutureCommitment] = []
         self.interruption_log: list[InterruptionRecord] = []
         self.prepared_plans: dict = {}
         self.recent_life_history: list = []
@@ -148,6 +162,9 @@ class LifeOrchestrator:
         self.plan_modifications = [
             PlanModification(**m) for m in state.get("plan_modifications", []) if isinstance(m, dict)
         ]
+        self.future_commitments = [
+            FutureCommitment(**c) for c in state.get("future_commitments", []) if isinstance(c, dict)
+        ]
         self.interruption_log = [
             InterruptionRecord(**r) for r in state.get("interruption_log", []) if isinstance(r, dict)
         ]
@@ -161,6 +178,7 @@ class LifeOrchestrator:
             "active_threads": [asdict(t) for t in self.active_threads],
             "background_thread": asdict(self.background_thread) if self.background_thread else None,
             "plan_modifications": [asdict(m) for m in self.plan_modifications],
+            "future_commitments": [asdict(c) for c in self.future_commitments],
             "interruption_log": [asdict(r) for r in self.interruption_log],
             "prepared_plans": self.prepared_plans,
             "recent_life_history": self.recent_life_history[-20:],
@@ -244,7 +262,8 @@ class LifeOrchestrator:
         tasks = self._build_tasks_from_slots(slots)
         theme, tone, main_goal = pick_arc(is_weekend, school_period, festival, weather)
 
-        # Apply today-only modifications
+        # Apply future commitments first, then today modifications (mods override)
+        self._apply_commitments(tasks)
         self._apply_modifications(tasks)
 
         # Find current task index. Even skipped slots still own their time range;
@@ -319,7 +338,11 @@ class LifeOrchestrator:
         return tasks
 
     def _apply_modifications(self, tasks: list):
-        today_mods = [m for m in self.plan_modifications if m.applied]
+        today = get_game_time()[0]
+        today_mods = [
+            m for m in self.plan_modifications
+            if m.applied and self._mod_date(m) == today
+        ]
         for mod in today_mods:
             task = next((t for t in tasks if t["id"] == mod.target_task_id), None)
             if not task:
@@ -346,6 +369,105 @@ class LifeOrchestrator:
                 task["status"] = "delayed"
                 task["changed_by"] = mod.source
                 task["change_reason"] = mod.effect_summary
+
+    @staticmethod
+    def _mod_date(mod) -> str:
+        try:
+            return datetime.strptime(mod.created_at, "%Y-%m-%dT%H:%M:%S").strftime("%m月%d日")
+        except Exception:
+            return ""
+
+    @staticmethod
+    def _normalize_date(d: str) -> str:
+        """Normalize date strings like '06月2日' -> '06月02日'."""
+        m = re.match(r"(\d{1,2})月(\d{1,2})日", d.strip())
+        if not m:
+            return d.strip()
+        return f"{int(m.group(1)):02d}月{int(m.group(2)):02d}日"
+
+    def add_future_commitment(self, date, slot_hint, title, detail, source="user_request"):
+        date = self._normalize_date(date)
+        slot_hint = slot_hint.strip() or "flexible"
+        # Dedup by slot_hint: replace existing unfulfilled commitment with same slot
+        for i, c in enumerate(self.future_commitments):
+            if not c.fulfilled and c.slot_hint == slot_hint:
+                self.future_commitments[i] = FutureCommitment(
+                    id=f"fc_{int(time.time() * 1000)}",
+                    date=date, slot_hint=slot_hint, title=title, detail=detail,
+                    source=source, created_at=datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
+                )
+                self._today_snapshot = None
+                return
+        fc = FutureCommitment(
+            id=f"fc_{int(time.time() * 1000)}",
+            date=date, slot_hint=slot_hint, title=title, detail=detail,
+            source=source, created_at=datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
+        )
+        self.future_commitments.append(fc)
+        self._today_snapshot = None
+
+    def cancel_future_commitment(self, date="", slot_hint="", title=""):
+        date = self._normalize_date(date) if date else ""
+        slot_hint = (slot_hint or "").strip()
+        title = (title or "").strip()
+        # Exact match by date + slot_hint
+        if date and slot_hint:
+            for i, c in enumerate(self.future_commitments):
+                if not c.fulfilled and c.date == date and c.slot_hint == slot_hint:
+                    self.future_commitments.pop(i)
+                    self._today_snapshot = None
+                    return True
+        # Date empty but slot_hint clear: cancel most recent unfulfilled for that slot
+        if not date and slot_hint:
+            for i in range(len(self.future_commitments) - 1, -1, -1):
+                c = self.future_commitments[i]
+                if not c.fulfilled and c.slot_hint == slot_hint:
+                    self.future_commitments.pop(i)
+                    self._today_snapshot = None
+                    return True
+        # Title only: conservative match
+        if title and not date and not slot_hint:
+            for i in range(len(self.future_commitments) - 1, -1, -1):
+                c = self.future_commitments[i]
+                if not c.fulfilled and title in c.title:
+                    self.future_commitments.pop(i)
+                    self._today_snapshot = None
+                    return True
+        return False
+
+    def pending_commitments_text(self) -> str:
+        pending = [c for c in self.future_commitments if not c.fulfilled]
+        if not pending:
+            return "（无）"
+        lines = []
+        for c in sorted(pending, key=lambda x: x.date):
+            date_label = c.date
+            try:
+                created_label = datetime.strptime(c.created_at, "%Y-%m-%dT%H:%M:%S").strftime("%m月%d日")
+            except Exception:
+                created_label = "未知"
+            lines.append(f"- {date_label} ({c.slot_hint}): {c.title} [{created_label}约定]")
+        return "\n".join(lines)
+
+    def _apply_commitments(self, tasks: list):
+        today = get_game_time()[0]
+        for c in self.future_commitments:
+            if c.fulfilled or c.date != today:
+                continue
+            task = next((t for t in tasks if t["id"] == c.slot_hint), None)
+            if not task and c.slot_hint == "flexible":
+                task = next((
+                    t for t in tasks
+                    if t.get("category") not in ("school", "rest", "home", "commute")
+                    and t.get("status") == "planned"
+                ), None)
+            if not task:
+                continue
+            task["title"] = c.title
+            task["private_thoughts"] = [c.detail]
+            task["event_pool"].append((c.title, c.detail, 55, 0.35))
+            task["changed_by"] = "future_commitment"
+            c.fulfilled = True
 
     # ---- Public API: current_task ----
 
@@ -921,6 +1043,8 @@ class LifeOrchestrator:
             "plan_modifications": [asdict(m) for m in self.plan_modifications[-10:]],
             "active_threads": [asdict(t) for t in self.active_threads],
             "background_thread": asdict(self.background_thread) if self.background_thread else None,
+            "future_commitments": [asdict(c) for c in self.future_commitments],
+            "pending_commitments": self.pending_commitments_text(),
             "recent_thread_advances": self.recent_life_history[-8:],
             "next_prepared_plan": {
                 "date": self.next_day_key(),

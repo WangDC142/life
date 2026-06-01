@@ -1,3 +1,13 @@
+6月1日更新
+feat: 接入未来约定系统，支持跨日计划承诺
+
+* 新增 future_commitments 持久状态，用于记录用户和芳乃约定的未来事项
+* plan_judge 支持创建、改期和取消未来约定，并在 prompt 中注入当前待履行约定列表
+* 当天 build_today() 生成日程时会自动注入到期约定，并在成功放入任务后标记 fulfilled
+* 支持按日期和任务槽位取消约定；同一 slot_hint 的未履行约定会被新约定覆盖，方便处理“明天改后天”这类改期
+* /api/state 和 /api/debug/life 的 life 调试状态会暴露 future_commitments 与 pending_commitments
+* 今日临时 plan_update 仍在最后应用，因此当天用户临时改口会覆盖到期约定
+
 5月19日更新
 feat: 重构芳乃生活系统并升级记忆质量
 

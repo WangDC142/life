@@ -328,6 +328,15 @@ class YoshinoEngine:
     def apply_plan_update(self, plan_update, request_text="", reply_text=""):
         return self.orchestrator.apply_plan_update(plan_update, request_text, reply_text)
 
+    def add_future_commitment(self, date, slot_hint, title, detail, source="user_request"):
+        self.orchestrator.add_future_commitment(date, slot_hint, title, detail, source)
+
+    def cancel_future_commitment(self, date="", slot_hint="", title=""):
+        return self.orchestrator.cancel_future_commitment(date, slot_hint, title)
+
+    def pending_commitments_text(self):
+        return self.orchestrator.pending_commitments_text()
+
     def note_user_life_request(self, request_text, effect="", reply_text=""):
         self.orchestrator.note_user_life_request(request_text, effect, reply_text)
 

@@ -392,12 +392,16 @@ def build_system_prompt(ctx, user_query=None, image_description=None):
 def build_plan_judge_prompt(ctx, user_msg, yoshino_reply):
     """Build a focused prompt for the plan judge AI — no persona, just schedule + rules."""
     schedule = ctx.engine.today_schedule_text()
+    commitments = ctx.engine.pending_commitments_text()
 
-    return f"""你是芳乃的计划判断助手。你的唯一任务是：根据用户说的话和芳乃回复的内容，判断芳乃今天的生活计划是否需要调整。
+    return f"""你是芳乃的计划判断助手。你的任务是：根据用户说的话和芳乃回复的内容，判断今天计划变更、管理未来约定。
 
 ## 今日任务表（task_id | 任务名 | 时间段 | 可调整性）
 
 {schedule}
+
+## 当前待履行的未来约定
+{commitments}
 
 ## 用户说的话
 {user_msg}
@@ -405,14 +409,24 @@ def build_plan_judge_prompt(ctx, user_msg, yoshino_reply):
 ## 芳乃的回复
 {yoshino_reply}
 
-## 判断规则
+## 判断规则 — 今日计划变更
 
 1. 如果用户没有要求改变计划，输出 type=none。
-2. 如果芳乃在回复中明确拒绝（"不行""不能""不可以""练还是要练的""该做的还是会做完"），accepted 必须是 false，type 可以设为用户要求的类型或 none。
-3. 如果芳乃接受了但有保留（"也不是不行"/"稍微"→shorten，"晚点"→delay，"别做了"→skip，"改成"→replace）。
+2. 如果芳乃在回复中明确拒绝，accepted 必须是 false。
+3. 芳乃接受了但有保留："也不是不行"/"稍微"→shorten_task，"晚点"→delay_task，"别做了"→skip_task，"改成"→replace_task。
 4. 如果芳乃没有提到计划变更，只是正常聊天，输出 type=none。
-5. 不可取消的任务（标注"不可取消"或"不可跳过"）不能被 skip 或 delay。
-6. target_task_id 必须从上方任务表中选择实际存在的 id。如果用户提到的是"练舞""写作业""吃晚饭"等，匹配到对应的 task_id。
+5. 不可取消/不可跳过的任务不能被 skip 或 delay。
+6. target_task_id 必须从上方任务表中选择实际存在的 id。
 
-输出严格 JSON，只包含 plan_update 对象，不要任何解释：
-{{"type": "none|skip_task|shorten_task|delay_task|replace_task|note_preference", "accepted": true|false, "target_task_id": "任务id", "reason": "简短理由", "emotional_note": "芳乃的心情（可选）"}}"""
+## 判断规则 — 未来约定管理
+
+7. future_commitment：如果用户和芳乃约定了未来某天要做的事（明天/后天/下周等），且芳乃回复中接受了，填写此字段。
+   date 必须是 MM月DD日 格式。slot_hint 优先从上方任务表选择 task_id，无法判断时用 "flexible"。
+   如果需要改期，输出 cancel_future_commitment 取消旧约定 + future_commitment 创建新约定。
+8. cancel_future_commitment：如果双方同意取消已有约定，填写要取消的 date 和 slot_hint。
+   没有未来约定操作时，两个字段都为 null。
+
+输出严格 JSON：
+{{"type":"none|skip_task|shorten_task|delay_task|replace_task|note_preference","accepted":true|false,"target_task_id":"任务id","reason":"","emotional_note":"","future_commitment":null,"cancel_future_commitment":null}}
+future_commitment 非 null 格式：{{"date":"MM月DD日","slot_hint":"任务id或flexible","title":"约定内容","detail":"上下文"}}
+cancel_future_commitment 非 null 格式：{{"date":"MM月DD日","slot_hint":"任务id"}}"""
