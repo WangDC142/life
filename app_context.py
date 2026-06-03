@@ -7,7 +7,7 @@ class AppContext:
     engine: object
     persona: str
     memory: dict
-    last_diary_date: str = ""
+    last_self_memory_date: str = ""
     ai_lock: threading.Lock = field(default_factory=threading.Lock)
     image_lock: threading.Lock = field(default_factory=threading.Lock)
     vector_lock: threading.RLock = field(default_factory=threading.RLock)

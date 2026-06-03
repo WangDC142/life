@@ -13,53 +13,19 @@ from typing import Optional
 from life_engine import _minutes, _now_minutes, get_game_time
 from story_data import (
     EVENT_POOLS,
-    THREAD_REGISTRY,
-    ThreadDef,
-    StoryBeat,
     get_template,
     pick_arc,
 )
 
 
 # ---- Persistable State Dataclasses ----
-
-@dataclass
-class ThreadProgress:
-    """Mutable state for one active or background thread."""
-    thread_id: str
-    stage: int = 0
-    status: str = "active"       # "active" | "background" | "completed"
-    priority_boost: int = 0
-    started_on: str = ""
-    last_advanced_on: str = ""
-    user_influence: list = field(default_factory=list)
-    history: list = field(default_factory=list)
-
-    @property
-    def effective_priority(self) -> int:
-        defn = THREAD_REGISTRY.get(self.thread_id)
-        base = defn.priority if defn else 50
-        return min(100, base + self.priority_boost)
-
-    def current_beat(self) -> Optional[StoryBeat]:
-        defn = THREAD_REGISTRY.get(self.thread_id)
-        if not defn:
-            return None
-        idx = min(self.stage, len(defn.beats) - 1)
-        return defn.beats[idx] if defn.beats else None
-
-    def is_completed(self) -> bool:
-        defn = THREAD_REGISTRY.get(self.thread_id)
-        return self.status == "completed" or (defn and self.stage >= len(defn.beats))
-
-
 @dataclass
 class PlanModification:
     """A recorded plan change — immutable once created."""
     id: str
     created_at: str
     source: str                # "user_request" | "chat_duration" | "life_request"
-    scope: str                 # "today_only" | "thread_affecting"
+    scope: str                 # "today_only"
     change_type: str           # "skip_task" | "replace_task" | "shorten_task" | "delay_task" | "note_preference"
     target_task_id: str
     applied: bool
@@ -67,7 +33,6 @@ class PlanModification:
     request_text: str = ""
     emotional_note: str = ""
     reply_text: str = ""
-    thread_id: str = ""
 
 
 @dataclass
@@ -136,13 +101,13 @@ class LifeOrchestrator:
     """Owns all mutable life state. Produces TodaySnapshot on demand."""
 
     def __init__(self):
-        self.active_threads: list[ThreadProgress] = []
-        self.background_thread: Optional[ThreadProgress] = None
         self.plan_modifications: list[PlanModification] = []
         self.future_commitments: list[FutureCommitment] = []
         self.interruption_log: list[InterruptionRecord] = []
         self.prepared_plans: dict = {}
         self.recent_life_history: list = []
+        self.daily_planner = None
+        self.planner_validation_errors: list[str] = []
 
         self._today_snapshot: Optional[TodaySnapshot] = None
         self._triggered_events: dict = {}  # date -> {task_id: [event_keys]}
@@ -154,11 +119,6 @@ class LifeOrchestrator:
         """Load persisted state. Old format (no fields) -> fresh init."""
         if not isinstance(state, dict):
             state = {}
-        self.active_threads = [
-            ThreadProgress(**t) for t in state.get("active_threads", []) if isinstance(t, dict)
-        ]
-        bt = state.get("background_thread")
-        self.background_thread = ThreadProgress(**bt) if isinstance(bt, dict) else None
         self.plan_modifications = [
             PlanModification(**m) for m in state.get("plan_modifications", []) if isinstance(m, dict)
         ]
@@ -169,83 +129,22 @@ class LifeOrchestrator:
             InterruptionRecord(**r) for r in state.get("interruption_log", []) if isinstance(r, dict)
         ]
         self.prepared_plans = state.get("prepared_plans", {}) or {}
-        self.recent_life_history = state.get("recent_life_history", []) or []
         self._today_snapshot = None
-        self._ensure_threads()
 
     def to_dict(self) -> dict:
         return {
-            "active_threads": [asdict(t) for t in self.active_threads],
-            "background_thread": asdict(self.background_thread) if self.background_thread else None,
+            "recent_life_history": self.recent_life_history[-20:],
             "plan_modifications": [asdict(m) for m in self.plan_modifications],
             "future_commitments": [asdict(c) for c in self.future_commitments],
             "interruption_log": [asdict(r) for r in self.interruption_log],
             "prepared_plans": self.prepared_plans,
-            "recent_life_history": self.recent_life_history[-20:],
+
         }
 
     def get_persistable_state(self) -> dict:
         self.build_today()
         return self.to_dict()
 
-    # ---- Thread Management ----
-
-    def _ensure_threads(self):
-        today = get_game_time()[0]
-        if not self.active_threads:
-            self.active_threads = [
-                ThreadProgress(thread_id="festival_practice", status="active", started_on=today),
-                ThreadProgress(thread_id="school_work", status="active", started_on=today),
-            ]
-        self.active_threads = [t for t in self.active_threads if t.status == "active"][:2]
-        known_ids = {t.thread_id for t in self.active_threads}
-        if not self.background_thread or self.background_thread.is_completed():
-            available = [tid for tid in THREAD_REGISTRY if tid not in known_ids]
-            if available:
-                self.background_thread = ThreadProgress(
-                    thread_id=available[0], status="background", started_on=today
-                )
-
-    def _find_thread(self, thread_id: str) -> Optional[ThreadProgress]:
-        for t in self.active_threads:
-            if t.thread_id == thread_id:
-                return t
-        if self.background_thread and self.background_thread.thread_id == thread_id:
-            return self.background_thread
-        return None
-
-    def _promote_thread(self, thread_id: str):
-        if any(t.thread_id == thread_id for t in self.active_threads):
-            return
-        if not self.background_thread or self.background_thread.thread_id != thread_id:
-            return
-        promoted = self.background_thread
-        promoted.status = "active"
-        if len(self.active_threads) >= 2:
-            demoted = min(self.active_threads, key=lambda t: t.effective_priority)
-            self.active_threads = [t for t in self.active_threads if t.thread_id != demoted.thread_id]
-            demoted.status = "background"
-            self.background_thread = demoted
-        else:
-            self.background_thread = None
-        self.active_threads.append(promoted)
-
-    def _rotate_completed(self):
-        self.active_threads = [t for t in self.active_threads if not t.is_completed()]
-        if self.background_thread and self.background_thread.is_completed():
-            self.background_thread = None
-        if self.background_thread and len(self.active_threads) < 2:
-            self.background_thread.status = "active"
-            self.active_threads.append(self.background_thread)
-            self.background_thread = None
-        used = {t.thread_id for t in self.active_threads}
-        used.update(r.get("thread_id", "") for r in self.recent_life_history[-4:])
-        available = [tid for tid in THREAD_REGISTRY if tid not in used]
-        if available and not self.background_thread:
-            self.background_thread = ThreadProgress(
-                thread_id=available[0], status="background",
-                started_on=get_game_time()[0]
-            )
 
     # ---- TodaySnapshot Building ----
 
@@ -256,14 +155,45 @@ class LifeOrchestrator:
         if not force_rebuild and self._today_snapshot and self._today_snapshot.date == today:
             return self._today_snapshot
 
-        self._ensure_threads()
-
-        slots = get_template(is_weekend, festival, school_period, weather)
-        tasks = self._build_tasks_from_slots(slots)
         theme, tone, main_goal = pick_arc(is_weekend, school_period, festival, weather)
+        tasks = None
+        source = "rule_fallback"
+        prepared = self.prepared_plans.get(today)
+        has_prepared_non_daily = (
+            not force_rebuild
+            and isinstance(prepared, dict)
+            and prepared.get("source") != "daily_planner"
+        )
+        if isinstance(prepared, dict) and prepared.get("source") == "daily_planner":
+            tasks = self._tasks_from_prepared_plan(prepared, today, is_weekend, school_period)
+            if tasks:
+                theme = prepared.get("theme") or theme
+                tone = prepared.get("tone") or tone
+                main_goal = prepared.get("main_goal") or main_goal
+                source = "daily_planner"
 
-        # Apply future commitments first, then today modifications (mods override)
-        self._apply_commitments(tasks)
+        if tasks is None and callable(self.daily_planner) and not has_prepared_non_daily:
+            payload = self.planner_prompt_data(today, is_weekend, school_period, festival, weather)
+            try:
+                plan = self.daily_planner(payload)
+            except Exception as exc:
+                self.planner_validation_errors = [f"daily_planner failed: {exc}"]
+                plan = None
+            prepared = self.prepare_plan(today, daily_plan=plan, source="daily_planner", overwrite=True,
+                                         is_weekend=is_weekend, school_period=school_period)
+            if prepared.get("source") == "daily_planner":
+                tasks = self._tasks_from_prepared_plan(prepared, today, is_weekend, school_period)
+                if tasks:
+                    theme = prepared.get("theme") or theme
+                    tone = prepared.get("tone") or tone
+                    main_goal = prepared.get("main_goal") or main_goal
+                    source = "daily_planner"
+
+        if tasks is None:
+            slots = get_template(is_weekend, festival, school_period, weather)
+            tasks = self._build_tasks_from_slots(slots)
+            self._apply_commitments(tasks)
+
         self._apply_modifications(tasks)
 
         # Find current task index. Even skipped slots still own their time range;
@@ -286,7 +216,7 @@ class LifeOrchestrator:
             theme=theme,
             tone=tone,
             main_goal=main_goal,
-            generation_source="rule_fallback",
+            generation_source=source,
             generation_time=datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
             tasks=tasks,
             current_task_index=current_idx,
@@ -310,31 +240,10 @@ class LifeOrchestrator:
                 "completion": 0.0,
                 "changed_by": "",
                 "change_reason": "",
-                "thread_id": "",
                 "variation_reason": "",
             }
             tasks.append(t)
 
-        # Inject active thread beats into matching slots
-        for thread in self.active_threads:
-            beat = thread.current_beat()
-            if not beat:
-                continue
-            task = next((t for t in tasks if t["id"] == beat.preferred_slot), None)
-            if not task:
-                continue
-            task["title"] = beat.title
-            task["thread_id"] = thread.thread_id
-            task["variation_reason"] = beat.private_thought
-            task["private_thoughts"] = [beat.private_thought]
-            thread_title = THREAD_REGISTRY[thread.thread_id].title
-            beat_event = (
-                beat.event,
-                "今天正在推进" + thread_title + "。" + beat.event + "。如要分享，只陈述已经发生的事实。",
-                48,
-                0.55,
-            )
-            task["event_pool"] = [beat_event]
         return tasks
 
     def _apply_modifications(self, tasks: list):
@@ -355,6 +264,8 @@ class LifeOrchestrator:
                 replacement = "休息一下"
                 if "改为" in mod.effect_summary:
                     replacement = mod.effect_summary.split("改为", 1)[-1].strip()
+                elif "替换为" in mod.effect_summary:
+                    replacement = mod.effect_summary.split("替换为", 1)[-1].strip()
                 task["title"] = replacement
                 task["category"] = "rest"
                 task["status"] = "replaced"
@@ -469,6 +380,148 @@ class LifeOrchestrator:
             task["changed_by"] = "future_commitment"
             c.fulfilled = True
 
+    def _tasks_from_prepared_plan(self, plan: dict, day: str, is_weekend: bool, school_period: str) -> Optional[list]:
+        tasks = plan.get("tasks", []) if isinstance(plan, dict) else []
+        normalized, errors = self._validate_daily_plan(plan, day, is_weekend, school_period, mark_commitments=True)
+        self.planner_validation_errors = errors
+        return normalized if normalized and not errors else None
+
+    def _validate_daily_plan(self, plan: dict, day: str, is_weekend: bool, school_period: str,
+                             mark_commitments=False) -> tuple[Optional[list], list]:
+        errors = []
+        if not isinstance(plan, dict):
+            return None, ["plan is not an object"]
+        raw_tasks = plan.get("tasks")
+        if not isinstance(raw_tasks, list) or not raw_tasks:
+            return None, ["tasks missing or empty"]
+
+        normalized = []
+        seen = {}
+        for raw in raw_tasks:
+            if not isinstance(raw, dict):
+                errors.append("task is not an object")
+                continue
+            tid = str(raw.get("id") or "").strip()
+            if not tid:
+                errors.append("task id missing")
+                continue
+            count = seen.get(tid, 0)
+            seen[tid] = count + 1
+            if count:
+                if tid in ("school_morning", "school_afternoon"):
+                    errors.append(f"duplicate fixed school slot: {tid}")
+                    continue
+                tid = f"{tid}_{count + 1}"
+            start = str(raw.get("start") or "").strip()
+            end = str(raw.get("end") or "").strip()
+            try:
+                start_min = _minutes(start)
+                end_min = _minutes(end)
+            except Exception:
+                errors.append(f"invalid time for {tid}")
+                continue
+            if end_min <= start_min and end != "24:00":
+                errors.append(f"non-increasing time for {tid}")
+                continue
+            thoughts = raw.get("private_thoughts")
+            if isinstance(thoughts, str):
+                thoughts = [thoughts]
+            if not isinstance(thoughts, list) or not thoughts:
+                thoughts = ["把眼前的事情认真做好。"]
+            event_pool = self._normalize_event_pool(raw.get("event_pool"), tid)
+            normalized.append({
+                "id": tid,
+                "title": str(raw.get("title") or tid),
+                "start": start,
+                "end": end,
+                "category": str(raw.get("category") or "private"),
+                "interruptible": bool(raw.get("interruptible", True)),
+                "private_thoughts": [str(x) for x in thoughts if str(x).strip()] or ["把眼前的事情认真做好。"],
+                "event_pool": event_pool,
+                "status": str(raw.get("status") or "planned"),
+                "completion": float(raw.get("completion", 0.0) or 0.0),
+                "changed_by": str(raw.get("changed_by") or ""),
+                "change_reason": str(raw.get("change_reason") or ""),
+                "commitment_id": str(raw.get("commitment_id") or ""),
+                "variation_reason": str(raw.get("variation_reason") or raw.get("source") or ""),
+                "source": str(raw.get("source") or plan.get("source") or "daily_planner"),
+            })
+
+        normalized.sort(key=lambda t: _minutes(t["start"]))
+        previous_end = -1
+        for task in normalized:
+            start = _minutes(task["start"])
+            end = _minutes(task["end"])
+            if task["end"] == "24:00":
+                end = 24 * 60
+            if start < previous_end:
+                errors.append(f"time overlap near {task['id']}")
+                break
+            previous_end = max(previous_end, end)
+
+        is_school_day = (not is_weekend) and school_period != "假期"
+        if is_school_day:
+            fixed = {
+                "school_morning": ("08:00", "12:00"),
+                "school_afternoon": ("14:00", "17:00"),
+            }
+            by_id = {t["id"]: t for t in normalized}
+            for tid, (start, end) in fixed.items():
+                task = by_id.get(tid)
+                if not task:
+                    errors.append(f"missing fixed school slot: {tid}")
+                elif task.get("start") != start or task.get("end") != end:
+                    errors.append(f"fixed school slot moved: {tid}")
+
+        ids = {t["id"] for t in normalized}
+        if not any("sleep" in tid for tid in ids):
+            errors.append("sleep slot missing")
+        if not any(any(word in tid for word in ("breakfast", "lunch", "dinner")) for tid in ids):
+            errors.append("meal slot missing")
+
+        arranged_commitments = []
+        for c in self._due_commitments(day):
+            found = any(
+                t.get("commitment_id") == c.id
+                or c.title in t.get("title", "")
+                or any(c.title in thought or c.detail in thought for thought in t.get("private_thoughts", []))
+                for t in normalized
+            )
+            if not found:
+                errors.append(f"commitment missing: {c.id}")
+            else:
+                arranged_commitments.append(c)
+
+        if errors:
+            return None, errors
+        if mark_commitments:
+            for c in arranged_commitments:
+                c.fulfilled = True
+        return normalized, []
+
+    def _normalize_event_pool(self, value, task_id: str) -> list:
+        if not isinstance(value, list):
+            return list(EVENT_POOLS.get(task_id, []))
+        pool = []
+        for item in value:
+            if isinstance(item, (list, tuple)) and len(item) >= 4:
+                try:
+                    pool.append((str(item[0]), str(item[1]), int(item[2]), float(item[3])))
+                except Exception:
+                    continue
+            elif isinstance(item, dict):
+                desc = item.get("event_desc") or item.get("desc") or item.get("title")
+                prompt = item.get("ai_prompt") or item.get("prompt") or item.get("detail") or desc
+                if desc:
+                    try:
+                        pool.append((str(desc), str(prompt), int(item.get("urgency", 48)), float(item.get("threshold", 0.5))))
+                    except Exception:
+                        pool.append((str(desc), str(prompt), 48, 0.5))
+        return pool
+
+    def _due_commitments(self, day: str) -> list:
+        return [c for c in self.future_commitments if not c.fulfilled and c.date == day]
+
     # ---- Public API: current_task ----
 
     def current_task(self) -> Optional[dict]:
@@ -523,28 +576,26 @@ class LifeOrchestrator:
         reason = plan_update.get("reason") or "和将臣大人聊天后调整计划"
         emotional_note = plan_update.get("emotional_note") or ""
         replacement = plan_update.get("replacement_title") or plan_update.get("replacement") or ""
-        thread_id = self._thread_for_request(request_text)
 
         if update_type == "note_preference":
             mod = self._add_mod("user_request", "today_only", update_type, target_id, True,
-                                reason, request_text, emotional_note, reply_text, thread_id)
-            self._record_influence(thread_id, request_text, reason)
+                                reason, request_text, emotional_note, reply_text)
             return mod
 
         if not accepted:
             return self._add_mod("user_request", "today_only", update_type, target_id, False,
-                                 reason, request_text, emotional_note, reply_text, thread_id)
+                                 reason, request_text, emotional_note, reply_text)
 
         snap = self.build_today()
         task = snap.find_task(target_id)
         if not task:
             return self._add_mod("user_request", "today_only", update_type, target_id, False,
-                                 "没有找到可调整的任务", request_text, reply_text=reply_text, thread_id=thread_id)
+                                 "没有找到可调整的任务", request_text, reply_text=reply_text)
         if not self._can_change(task, update_type):
             return self._add_mod("user_request", "today_only", update_type, target_id, False,
-                                 f"{task.get('title')}不能随便取消或替换", request_text, reply_text=reply_text, thread_id=thread_id)
+                                 f"{task.get('title')}不能随便取消或替换", request_text, reply_text=reply_text)
 
-        scope = "thread_affecting" if thread_id else "today_only"
+        scope = "today_only"
 
         if update_type == "skip_task":
             effect = f"跳过{task.get('title')}"
@@ -561,13 +612,12 @@ class LifeOrchestrator:
                                  f"暂不支持的计划变更类型：{update_type}", request_text)
 
         mod = self._add_mod("user_request", scope, update_type, target_id, True,
-                            effect, request_text, emotional_note, reply_text, thread_id)
-        self._record_influence(thread_id or task.get("thread_id", ""), request_text, effect)
+                            effect, request_text, emotional_note, reply_text)
         self._today_snapshot = None   # invalidate cache
         return mod
 
     def _add_mod(self, source, scope, change_type, target_id, applied, effect,
-                 request_text="", emotional_note="", reply_text="", thread_id="") -> dict:
+                 request_text="", emotional_note="", reply_text="") -> dict:
         mod = PlanModification(
             id=f"chg_{int(time.time() * 1000)}_{len(self.plan_modifications) + 1}",
             created_at=datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
@@ -580,7 +630,6 @@ class LifeOrchestrator:
             request_text=request_text,
             emotional_note=emotional_note,
             reply_text=reply_text[:160] if reply_text else "",
-            thread_id=thread_id,
         )
         existing = {(m.source, m.change_type, m.target_task_id, m.effect_summary)
                      for m in self.plan_modifications[-10:]}
@@ -602,63 +651,12 @@ class LifeOrchestrator:
             return False
         return True
 
-    @staticmethod
-    def _thread_for_request(text: str) -> str:
-        text = text or ""
-        mappings = [
-            ("photo_discovery", ("照片", "拍", "绣球花", "庭院", "景色", "商店街", "商业街", "咖啡店", "新开的店", "新店", "放学路上")),
-            ("festival_practice", ("神乐舞", "练舞", "祭典")),
-            ("school_work", ("作业", "考试", "学习", "课")),
-            ("shrine_errand", ("神社", "御守", "护身符", "香油钱")),
-        ]
-        for tid, terms in mappings:
-            if any(term in text for term in terms):
-                return tid
-        return ""
 
-    def _record_influence(self, thread_id: str, request_text: str, effect: str):
-        if not thread_id:
-            return
-        thread = self._find_thread(thread_id)
-        if thread is None and thread_id in THREAD_REGISTRY:
-            self.background_thread = ThreadProgress(
-                thread_id=thread_id, status="background", started_on=get_game_time()[0]
-            )
-            thread = self.background_thread
-        if thread is None and self.background_thread and self.background_thread.thread_id == thread_id:
-            if len(self.active_threads) < 2:
-                self.background_thread.status = "active"
-                self.active_threads.append(self.background_thread)
-                self.background_thread = None
-                self._ensure_threads()
-            else:
-                self.background_thread.priority_boost = max(self.background_thread.priority_boost, 25)
-        if not thread:
-            return
-        entry = {
-            "ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
-            "request": request_text[:120],
-            "effect": effect[:120],
-        }
-        if thread.user_influence and thread.user_influence[-1].get("request") == entry["request"]:
-            return
-        thread.user_influence.append(entry)
-        thread.user_influence = thread.user_influence[-5:]
-        thread.priority_boost = min(100, thread.priority_boost + 10)
 
     # ---- Public API: Life Requests (no hardcoded backdoor) ----
 
     def note_user_life_request(self, request_text="", effect="", reply_text=""):
-        thread_id = self._thread_for_request(request_text)
-        if not thread_id:
-            return
-        text = request_text or ""
-        markers = ("想看", "看看", "拍", "发张", "帮我", "别", "先", "以后", "记得", "加油", "去", "顺路", "绕去", "逛")
-        if not any(m in text for m in markers):
-            return
-        if reply_text and any(m in reply_text for m in ("没办法", "不方便", "下次", "改天")):
-            return
-        self._record_influence(thread_id, request_text, effect)
+        pass
 
     # ---- Public API: Interruption Recording ----
 
@@ -752,7 +750,7 @@ class LifeOrchestrator:
             event_key = f"{task['id']}:{idx}"
             if event_key in task_triggered:
                 continue
-            if not raw.get("thread_id") and desc in recent_texts:
+            if desc in recent_texts:
                 continue
             if progress >= threshold:
                 candidates.append((event_key, desc, prompt, urgency))
@@ -767,7 +765,6 @@ class LifeOrchestrator:
             "ai_prompt": prompt,
             "urgency": urgency,
             "task_id": task["id"],
-            "thread_id": raw.get("thread_id", ""),
             "date": snap.date,
         }
 
@@ -785,19 +782,12 @@ class LifeOrchestrator:
         task_triggered = triggered.setdefault(task_id, [])
         if event_key not in task_triggered:
             task_triggered.append(event_key)
-        thread_id = candidate.get("thread_id", "")
-        if thread_id:
-            self._advance_thread(thread_id, desc)
-        else:
-            self.recent_life_history.append({
-                "day": date,
-                "thread_id": "",
-                "thread_title": "",
-                "step_id": task_id,
-                "event": desc,
-                "signature": f"daily:{desc}",
-            })
-            self.recent_life_history = self.recent_life_history[-20:]
+        self.recent_life_history.append({
+            "day": date,
+            "step_id": task_id,
+            "event": desc,
+        })
+        self.recent_life_history = self.recent_life_history[-20:]
 
     def generate_task_event(self):
         """Generate and immediately commit an event. Kept for compatibility."""
@@ -807,34 +797,6 @@ class LifeOrchestrator:
         self.commit_task_event(candidate)
         return (candidate["event_desc"], candidate["ai_prompt"], candidate["urgency"])
 
-    def _advance_thread(self, thread_id: str, event_desc: str):
-        thread = self._find_thread(thread_id)
-        if not thread:
-            return
-        today = get_game_time()[0]
-        if thread.last_advanced_on == today:
-            return
-        beat = thread.current_beat()
-        if not beat:
-            return
-        record = {
-            "day": today,
-            "thread_id": thread_id,
-            "thread_title": THREAD_REGISTRY[thread_id].title,
-            "step_id": beat.id,
-            "event": event_desc,
-            "signature": f"{thread_id}:{beat.id}",
-        }
-        thread.history.append(record)
-        thread.history = thread.history[-10:]
-        thread.last_advanced_on = today
-        thread.stage += 1
-        defn = THREAD_REGISTRY[thread_id]
-        if thread.stage >= len(defn.beats):
-            thread.status = "completed"
-        self.recent_life_history.append(record)
-        self.recent_life_history = self.recent_life_history[-20:]
-        self._rotate_completed()
 
     # ---- Context Text (for prompt building) ----
 
@@ -857,7 +819,6 @@ class LifeOrchestrator:
         if task.get("status") not in ("planned", "active"):
             status_text = f"；任务状态：{task['status']}，原因：{task.get('change_reason', '计划已被调整')}"
 
-        thread_text = self._thread_context_text(task.get("thread_id", ""))
         variation_text = f" 今日变化原因：{task.get('variation_reason', '')}。" if task.get("variation_reason") else ""
         changes_text = self._plan_changes_text()
 
@@ -866,25 +827,10 @@ class LifeOrchestrator:
             f"今天想做到的事：{snap.main_goal}。"
             f"当前任务：{task['title']}（{task.get('start', '')}-{task.get('end', '')}，进度约{int(progress * 100)}%，{interrupt_text}{status_text}）。"
             f"她此刻心里想着：{(task.get('private_thoughts') or ['把眼前的事情认真做好。'])[0]}"
-            f"{thread_text}{variation_text}"
+            f"{variation_text}"
             f"{changes_text}"
         )
 
-    def _thread_context_text(self, thread_id: str) -> str:
-        if not thread_id:
-            return ""
-        thread = self._find_thread(thread_id)
-        if not thread:
-            return ""
-        beat = thread.current_beat()
-        stage_num = thread.stage + 1
-        defn = THREAD_REGISTRY.get(thread_id)
-        result = " 这项安排属于持续事项" + str(defn.title if defn else thread_id) + "第" + str(stage_num) + "步"
-        if beat:
-            result += "，正在做：" + str(beat.title) + "。"
-        if thread.user_influence:
-            result += " 将臣大人曾推动这件事：" + str(thread.user_influence[-1].get('effect', '')) + "。"
-        return result
 
     def _plan_changes_text(self) -> str:
         today_mods = [m for m in self.plan_modifications][-5:]
@@ -924,46 +870,32 @@ class LifeOrchestrator:
     # ---- Preparation (next-day planning) ----
 
     def preparation_candidates(self, day: str) -> list:
-        self._ensure_threads()
-        results = []
-        recent_signatures = {r.get("signature", "") for r in self.recent_life_history[-5:]}
-        for thread in self.active_threads:
-            beat = thread.current_beat()
-            if not beat:
-                continue
-            results.append({
-                "id": beat.id,
-                "thread_id": thread.thread_id,
-                "thread_title": THREAD_REGISTRY[thread.thread_id].title,
-                "task_id": beat.preferred_slot,
-                "title": beat.title,
-                "reason": beat.private_thought,
-                "event": beat.event,
-                "priority": thread.effective_priority,
-                "recently_used": f"{thread.thread_id}:{beat.id}" in recent_signatures,
-            })
-        if self.background_thread:
-            beat = self.background_thread.current_beat()
-            if beat:
-                bg_priority = self.background_thread.effective_priority
-                if not self.background_thread.user_influence:
-                    bg_priority -= 15
-                results.append({
-                    "id": beat.id,
-                    "thread_id": self.background_thread.thread_id,
-                    "thread_title": THREAD_REGISTRY[self.background_thread.thread_id].title,
-                    "task_id": beat.preferred_slot,
-                    "title": beat.title,
-                    "reason": beat.private_thought,
-                    "event": beat.event,
-                    "priority": bg_priority,
-                    "recently_used": False,
-                })
-        return results
-
-    def prepare_plan(self, day: str, selected_candidate_ids=None, source="rule_fallback") -> dict:
-        if day in self.prepared_plans:
+        return []
+    def prepare_plan(self, day: str, selected_candidate_ids=None, source="rule_fallback",
+                     daily_plan=None, overwrite=False, is_weekend=False, school_period="通常") -> dict:
+        if day in self.prepared_plans and not overwrite:
             return self.prepared_plans[day]
+        if source == "daily_planner" and isinstance(daily_plan, dict):
+            tasks, errors = self._validate_daily_plan(daily_plan, day, is_weekend, school_period)
+            self.planner_validation_errors = errors
+            if tasks:
+                plan = {
+                    "date": day,
+                    "source": "daily_planner",
+                    "theme": daily_plan.get("theme", ""),
+                    "tone": daily_plan.get("tone", ""),
+                    "main_goal": daily_plan.get("main_goal", ""),
+                    "planner_reason": daily_plan.get("planner_reason", daily_plan.get("reason", "")),
+                    "tasks": tasks,
+                    "prepared_at": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
+                }
+                self.prepared_plans[day] = plan
+                return plan
+            source = "rule_fallback"
+        elif source == "daily_planner":
+            self.planner_validation_errors = ["daily_planner returned no usable plan"]
+            source = "rule_fallback"
+
         candidates = self.preparation_candidates(day)
         selected_ids = set(selected_candidate_ids or [])
         selected = [c for c in candidates if c["id"] in selected_ids]
@@ -972,19 +904,15 @@ class LifeOrchestrator:
             source = "rule_fallback"
         selected = selected[:2]
 
-        # Promote background thread if selected
-        sel_thread_ids = {c.get("thread_id") for c in selected}
-        for tid in sel_thread_ids:
-            if self.background_thread and self.background_thread.thread_id == tid:
-                self._promote_thread(tid)
-
         plan = {
             "date": day,
-            "selected_threads": [
-                {"thread_id": c["thread_id"], "beat_id": c["id"], "title": c["title"]}
-                for c in selected
-            ],
             "source": source,
+            "theme": "",
+            "tone": "",
+            "main_goal": "",
+            "planner_reason": "rule fallback",
+            "tasks": [],
+            "planner_validation_errors": list(self.planner_validation_errors),
             "prepared_at": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
         }
         self.prepared_plans[day] = plan
@@ -999,6 +927,20 @@ class LifeOrchestrator:
     def preparation_prompt_data(self) -> dict:
         day = self.next_day_key()
         return {"day": day, "candidates": self.preparation_candidates(day)}
+
+    def planner_prompt_data(self, day: str, is_weekend=False, school_period="通常", festival="", weather="晴",
+                            engine_state=None) -> dict:
+        is_school_day = (not is_weekend) and school_period != "假期"
+        return {
+            "day": day,
+            "weather": weather,
+            "engine_state": engine_state or {},
+            "fixed_school_slots": [
+                {"id": "school_morning", "start": "08:00", "end": "12:00"},
+                {"id": "school_afternoon", "start": "14:00", "end": "17:00"},
+            ] if is_school_day else [],
+            "future_commitments": [asdict(c) for c in self._due_commitments(day)],
+        }
 
     # ---- Should Message ----
 
@@ -1029,23 +971,26 @@ class LifeOrchestrator:
             "daily_arc": {"theme": snap.theme, "tone": snap.tone, "main_goal": snap.main_goal},
             "current_task": self.current_task(),
             "generation_source": snap.generation_source,
+            "daily_plan_source": snap.generation_source,
+            "planner_reason": self.prepared_plans.get(snap.date, {}).get("planner_reason", ""),
+            "planner_validation_errors": list(self.planner_validation_errors),
             "today_plan": [
                 {"id": t["id"], "title": t["title"], "start": t["start"], "end": t["end"],
                  "interruptible": t.get("interruptible", True), "status": t.get("status", "planned"),
                  "completion": t.get("completion", 0.0), "changed_by": t.get("changed_by", ""),
                  "change_reason": t.get("change_reason", ""), "thread_id": t.get("thread_id", ""),
-                 "variation_reason": t.get("variation_reason", "")}
+                 "beat_id": t.get("beat_id", ""), "commitment_id": t.get("commitment_id", ""),
+                 "source": t.get("source", ""), "variation_reason": t.get("variation_reason", "")}
                 for t in snap.tasks
             ],
             "triggered_events": self._triggered_events.get(snap.date, {}),
             "last_interruption": asdict(self.interruption_log[-1]) if self.interruption_log else None,
             "interruption_log": [asdict(r) for r in self.interruption_log[-3:]],
+            "recent_life_history": self.recent_life_history[-20:],
             "plan_modifications": [asdict(m) for m in self.plan_modifications[-10:]],
-            "active_threads": [asdict(t) for t in self.active_threads],
-            "background_thread": asdict(self.background_thread) if self.background_thread else None,
             "future_commitments": [asdict(c) for c in self.future_commitments],
             "pending_commitments": self.pending_commitments_text(),
-            "recent_thread_advances": self.recent_life_history[-8:],
+
             "next_prepared_plan": {
                 "date": self.next_day_key(),
                 "ready": self.next_day_key() in self.prepared_plans,

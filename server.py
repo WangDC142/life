@@ -21,8 +21,8 @@ def add_cors_headers(response):
 
 load_social_cache()
 engine = YoshinoEngine()
-persona, memory, last_diary_date = load_data(engine)
-ctx = AppContext(engine=engine, persona=persona, memory=memory, last_diary_date=last_diary_date)
+persona, memory, last_self_memory_date = load_data(engine)
+ctx = AppContext(engine=engine, persona=persona, memory=memory, last_self_memory_date=last_self_memory_date)
 ctx.vector_memory = RuntimeVectorMemory(lock=ctx.vector_lock)
 ctx.vector_memory.schedule_sync()
 register_routes(app, ctx)

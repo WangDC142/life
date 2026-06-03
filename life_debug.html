@@ -145,7 +145,6 @@ button:hover { background: #f6f8fb; }
   border-color: #5b92d2;
   background: #f2f7ff;
 }
-.task.thread { border-left: 5px solid #7aa469; }
 .task.changed { border-left: 5px solid #d69c37; }
 .task .time { color: var(--muted); font-size: 12px; }
 .task .title { font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
@@ -155,33 +154,6 @@ button:hover { background: #f6f8fb; }
   justify-content: flex-end;
   gap: 5px;
   flex-wrap: wrap;
-}
-.thread-card {
-  border: 1px solid #e4e9f0;
-  border-radius: 7px;
-  padding: 10px;
-  margin-bottom: 9px;
-  background: #fff;
-}
-.thread-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 10px;
-}
-.thread-title { min-width: 0; font-size: 13px; font-weight: 750; overflow-wrap: anywhere; }
-.thread-body { margin-top: 8px; color: #475569; font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
-.progress {
-  height: 7px;
-  margin-top: 8px;
-  background: #edf1f6;
-  border-radius: 999px;
-  overflow: hidden;
-}
-.progress span {
-  display: block;
-  height: 100%;
-  background: #6f9d5d;
 }
 .list { display: flex; flex-direction: column; gap: 8px; }
 .item {
@@ -247,7 +219,6 @@ button:hover { background: #f6f8fb; }
   <div class="tabs">
     <button class="tab active" data-tab="overview">总览</button>
     <button class="tab" data-tab="timeline">今日计划</button>
-    <button class="tab" data-tab="threads">生活主线</button>
     <button class="tab" data-tab="memory">记忆与投递</button>
     <button class="tab" data-tab="raw">Raw JSON</button>
   </div>
@@ -284,25 +255,6 @@ button:hover { background: #f6f8fb; }
     <div class="panel">
       <h2>已触发事件</h2>
       <div class="list" id="triggeredEvents"></div>
-    </div>
-  </section>
-
-  <section id="threads" class="section">
-    <div class="grid">
-      <div class="panel">
-        <h2>活跃 / 背景主线</h2>
-        <div id="threadCards"></div>
-      </div>
-      <div>
-        <div class="panel">
-          <h2>最近主线推进</h2>
-          <div class="list" id="advances"></div>
-        </div>
-        <div class="panel">
-          <h2>明日预备</h2>
-          <div class="kv" id="nextPlan"></div>
-        </div>
-      </div>
     </div>
   </section>
 
@@ -394,13 +346,10 @@ function renderMetrics(data) {
   const counts = mem.counts || {};
   const current = life.current_task || {};
   const pendingMessages = safeArray(data.delivery?.pending_messages).length;
-  const activeThreads = safeArray(life.active_threads).length;
-  const hasBackground = life.background_thread ? 1 : 0;
   const vector = data.vector_memory || {};
   $('metrics').innerHTML = [
     metric('当前任务', escapeHtml(current.title || data.engine?.activity || '-')),
-    metric('今日主线', escapeHtml(life.daily_arc?.theme || '-')),
-    metric('生活主线', `${activeThreads} 活跃 / ${hasBackground} 背景`),
+    metric('今日日程', escapeHtml(life.daily_arc?.theme || '-')),
     metric('计划改动', safeArray(life.plan_modifications).length),
     metric('待投递', pendingMessages + safeArray(data.delivery?.image_jobs).filter(j => ['queued','running','submitted'].includes(j.status)).length),
     metric('向量记忆', tag(vector.ready ? 'ready' : (vector.syncing ? 'syncing' : 'not ready'), vector.ready ? 'good' : (vector.syncing ? 'warn' : '')))
@@ -418,7 +367,6 @@ function renderCurrent(data) {
     ['今天想做到', escapeHtml(arc.main_goal || '-')],
     ['当前任务', `${escapeHtml(task.title || '-')} ${tag(pct(task.completion), 'info')}`],
     ['任务类型', `${tag(task.category || '-')} ${task.interruptible ? tag('可自然回复', 'good') : tag('不方便长聊', 'warn')}`],
-    ['绑定主线', task.thread_id ? `${tag(task.thread_id, 'good')} ${escapeHtml(task.variation_reason || '')}` : tag('无绑定')],
     ['最近打断', lastInterruption.task_id ? `${escapeHtml(lastInterruption.task_title)} / ${tag(lastInterruption.impact, statusClass(lastInterruption.impact))}` : tag('无')]
   ]);
 
@@ -443,14 +391,13 @@ function renderTimeline(data) {
     const classes = [
       'task',
       t.id === currentId ? 'active' : '',
-      t.thread_id ? 'thread' : '',
       t.changed_by ? 'changed' : ''
     ].filter(Boolean).join(' ');
     const note = t.variation_reason || t.change_reason || '';
     return `<div class="${classes}">
       <div class="time">${escapeHtml(t.start)}-${escapeHtml(t.end)}</div>
       <div>
-        <div class="title">${escapeHtml(t.title)} ${t.thread_id ? tag(t.thread_id, 'good') : ''}</div>
+        <div class="title">${escapeHtml(t.title)}</div>
         <div class="sub">${escapeHtml(note || t.id || '')}</div>
       </div>
       <div class="status">${tag(t.status || 'planned', statusClass(t.status))}${tag(pct(t.completion), 'info')}${t.interruptible ? '' : tag('短聊', 'warn')}</div>
@@ -465,49 +412,6 @@ function renderTimeline(data) {
   setList('triggeredEvents', eventRows, '今天还没有触发过生活事件');
 }
 
-function renderThreads(data) {
-  const life = data.life || {};
-  const allThreads = [
-    ...safeArray(life.active_threads).map(t => ({...t, lane: 'active'})),
-    ...(life.background_thread ? [{...life.background_thread, lane: 'background'}] : [])
-  ];
-  $('threadCards').innerHTML = allThreads.length ? allThreads.map(t => {
-    const total = Math.max(1, Number(t.stage || 0) + safeArray(t.history).length + 1);
-    const progressWidth = Math.min(100, Math.max(5, (Number(t.stage || 0) / total) * 100));
-    const hist = safeArray(t.history).slice(-3).reverse().map(h =>
-      `<div>• ${escapeHtml(h.day || '')} ${escapeHtml(h.event || '')}</div>`
-    ).join('') || '<div class="muted">暂无推进记录</div>';
-    const influence = safeArray(t.user_influence).slice(-2).reverse().map(i =>
-      `<div>将臣影响：${escapeHtml(i.effect || i.request || '')}</div>`
-    ).join('');
-    return `<div class="thread-card">
-      <div class="thread-head">
-        <div class="thread-title">${escapeHtml(t.thread_id)}<br><span class="muted">${escapeHtml(t.status || '')}</span></div>
-        <div>${tag(t.lane === 'background' ? '背景' : '活跃', t.lane === 'background' ? 'warn' : 'good')} ${tag(`优先级 +${t.priority_boost || 0}`, 'info')}</div>
-      </div>
-      <div class="progress"><span style="width:${progressWidth}%"></span></div>
-      <div class="thread-body">
-        阶段：${escapeHtml(t.stage ?? 0)} / 上次推进：${escapeHtml(t.last_advanced_on || '-')}<br>
-        开始于：${escapeHtml(t.started_on || '-')}<br>
-        ${hist}
-        ${influence ? `<div style="margin-top:6px">${influence}</div>` : ''}
-      </div>
-    </div>`;
-  }).join('') : '<div class="item muted">没有生活主线</div>';
-
-  setList('advances', safeArray(life.recent_thread_advances).slice().reverse().map(a => item(
-    `${tag(a.day || '')} ${a.thread_id ? tag(a.thread_id, 'good') : tag('日常')} ${escapeHtml(a.event || '')}<br>
-    <span class="muted">${escapeHtml(a.signature || a.step_id || '')}</span>`
-  )), '还没有推进记录');
-
-  const next = life.next_prepared_plan || {};
-  kv('nextPlan', [
-    ['日期', escapeHtml(next.date || '-')],
-    ['状态', next.ready ? tag('已准备', 'good') : tag('未准备', 'warn')],
-    ['来源', escapeHtml(next.generation_source || '-')]
-  ]);
-}
-
 function renderActivityLogs(data) {
   const life = data.life || {};
   setList('interruptionsPreview', safeArray(life.interruption_log).slice().reverse().map(r => item(
@@ -517,7 +421,7 @@ function renderActivityLogs(data) {
 
   setList('modsPreview', safeArray(life.plan_modifications).slice().reverse().map(m => item(
     `${tag(m.applied ? '已应用' : '未应用', m.applied ? 'good' : 'warn')} ${tag(m.change_type || '')} ${escapeHtml(m.effect_summary || '')}<br>
-    <span class="muted">${escapeHtml(m.created_at || '')} / ${escapeHtml(m.scope || '')} / ${escapeHtml(m.thread_id || '无主线')}</span>`
+    <span class="muted">${escapeHtml(m.created_at || '')} / ${escapeHtml(m.scope || '')}</span>`
   )), '今天还没有计划改动');
 }
 
@@ -558,7 +462,6 @@ function render(data) {
   renderMetrics(data);
   renderCurrent(data);
   renderTimeline(data);
-  renderThreads(data);
   renderActivityLogs(data);
   renderMemory(data);
   $('rawJson').textContent = readableText(JSON.stringify(data, null, 2));

@@ -19,6 +19,7 @@ from memory_search import conversation_text
 from memory_quality import make_memory_entry, upsert_memory_entry
 
 TURN_LIMIT = 150
+DISPLAY_HISTORY_LIMIT = 30
 DAILY_MEMORY_LIMIT = 30
 SELF_MEMORY_LIMIT = 90
 PROFILE_CORE_REBUILD_MIGRATION = "profile_core_rebuild_v1"
@@ -37,11 +38,14 @@ def _default_memory():
         "memory_migrations": [],
         "inner_goals": [],
         "pending_messages": [],
+        "delivery_debug": {"recent_removed": []},
+        "display_history": [],
         "image_jobs": [],
         "self_memories": [],
         "_pending_events": [],
         "life_state": {},
         "world_state": {},
+        "last_self_memory_date": "",
         "last_interaction": datetime.now().strftime("%Y-%m-%d %H:%M"),
     }
 
@@ -61,6 +65,29 @@ def _write_json(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=4)
+
+
+def _parse_saved_time(value):
+    if not value:
+        return None
+    for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M"):
+        try:
+            return datetime.strptime(value, fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def _latest_saved_contact_time(memory):
+    candidates = []
+    for collection_name in ("turns", "display_history"):
+        for entry in memory.get(collection_name, []) or []:
+            if not isinstance(entry, dict):
+                continue
+            ts = _parse_saved_time(entry.get("ts"))
+            if ts:
+                candidates.append(ts)
+    return max(candidates) if candidates else None
 
 
 def _split_storage_exists():
@@ -147,8 +174,8 @@ def _merge_legacy_memory(memory):
     memory["last_interaction"] = legacy.get("last_interaction", memory.get("last_interaction", datetime.now().strftime("%Y-%m-%d %H:%M")))
     if legacy.get("world_state"):
         memory["world_state"] = legacy["world_state"]
-    if legacy.get("last_diary_date"):
-        memory["last_diary_date"] = legacy["last_diary_date"]
+    if legacy.get("last_self_memory_date") or legacy.get("last_diary_date"):
+        memory["last_self_memory_date"] = legacy.get("last_self_memory_date") or legacy.get("last_diary_date")
     if legacy.get("last_event_time"):
         memory["last_event_time"] = legacy["last_event_time"]
     return memory
@@ -172,10 +199,12 @@ def _load_split_memory():
         "_pending_events": life.get("_pending_events", []),
         "life_state": life.get("life_state", {}),
         "world_state": life.get("world_state", {}),
-        "last_diary_date": life.get("last_diary_date", ""),
+        "last_self_memory_date": life.get("last_self_memory_date", life.get("last_diary_date", "")),
         "last_event_time": life.get("last_event_time"),
         "last_interaction": life.get("last_interaction", memory["last_interaction"]),
         "pending_messages": delivery.get("pending_messages", []),
+        "delivery_debug": delivery.get("delivery_debug", {"recent_removed": []}),
+        "display_history": delivery.get("display_history", []),
         "image_jobs": delivery.get("image_jobs", []),
     })
     if _legacy_memory_is_newer():
@@ -210,12 +239,14 @@ def _write_split_memory(memory):
         "_pending_events": memory.get("_pending_events", []),
         "life_state": memory.get("life_state", {}),
         "world_state": memory.get("world_state", {}),
-        "last_diary_date": memory.get("last_diary_date", ""),
+        "last_self_memory_date": memory.get("last_self_memory_date", memory.get("last_diary_date", "")),
         "last_event_time": memory.get("last_event_time"),
         "last_interaction": memory.get("last_interaction", datetime.now().strftime("%Y-%m-%d %H:%M")),
     }
     delivery = {
         "pending_messages": memory.get("pending_messages", []),
+        "delivery_debug": memory.get("delivery_debug", {"recent_removed": []}),
+        "display_history": memory.get("display_history", [])[-DISPLAY_HISTORY_LIMIT:],
         "image_jobs": memory.get("image_jobs", []),
     }
     _write_json(_memory_path(MEMORY_PROFILE_FILE), profile)
@@ -234,7 +265,7 @@ def load_data(engine):
     if "memory_migrations" not in memory:
         memory["memory_migrations"] = []
         needs_save = True
-    for key in ["profile_memories", "daily_memories", "inner_goals", "pending_messages", "image_jobs", "self_memories", "_pending_events"]:
+    for key in ["profile_memories", "daily_memories", "inner_goals", "pending_messages", "display_history", "image_jobs", "self_memories", "_pending_events"]:
         if key not in memory:
             memory[key] = []
             needs_save = True
@@ -255,6 +286,19 @@ def load_data(engine):
         needs_save = True
     if len(memory.get("turns", [])) > TURN_LIMIT:
         memory["turns"] = memory["turns"][-TURN_LIMIT:]
+        needs_save = True
+    if not memory.get("display_history") and memory.get("turns"):
+        memory["display_history"] = [
+            {
+                "id": t.get("id", ""),
+                "ts": t.get("ts", ""),
+                "user": t.get("user", ""),
+                "assistant": t.get("assistant", ""),
+                **({k: t[k] for k in ("image", "media_type", "image_caption", "image_status", "image_job_id") if isinstance(t, dict) and t.get(k)}),
+            }
+            for t in memory.get("turns", [])[-DISPLAY_HISTORY_LIMIT:]
+            if isinstance(t, dict)
+        ]
         needs_save = True
 
     # 清理废弃键
@@ -285,6 +329,7 @@ def load_data(engine):
             "memory_migrations": memory.get("memory_migrations", []),
             "inner_goals": memory["inner_goals"][-5:],
             "pending_messages": memory["pending_messages"],
+            "display_history": memory["display_history"][-DISPLAY_HISTORY_LIMIT:],
             "self_memories": memory["self_memories"][-90:],
             "_pending_events": memory.get("_pending_events", []),
             "life_state": memory.get("life_state", {}),
@@ -300,14 +345,17 @@ def load_data(engine):
         engine.world = WorldState(world_data)
         engine.weather_engine = WeatherEngine(world_data)
     engine.load_life_state(memory.get("life_state", {}))
+    latest_contact = _latest_saved_contact_time(memory)
+    if latest_contact:
+        engine.last_contact = latest_contact.timestamp()
     memory["life_state"] = engine.life_state_dict()
     # 无需 else —— engine.__init__ 已用默认值初始化
 
     # 恢复计时器，避免重启丢失进度
-    last_diary_date = ""
-    saved_diary_date = memory.get("last_diary_date")
-    if saved_diary_date:
-        last_diary_date = saved_diary_date
+    last_self_memory_date = ""
+    saved_self_memory_date = memory.get("last_self_memory_date") or memory.pop("last_diary_date", "")
+    if saved_self_memory_date:
+        last_self_memory_date = saved_self_memory_date
     saved_event_time = memory.get("last_event_time")
     if saved_event_time:
         engine.last_event_time = saved_event_time
@@ -319,7 +367,7 @@ def load_data(engine):
     }
     _write_split_memory(memory)
 
-    return persona, memory, last_diary_date
+    return persona, memory, last_self_memory_date
 
 def save_data(ctx, stats, turns):
     # 防御：强制所有 turn 为对象格式，防止字符串混入导致格式回退
@@ -337,6 +385,8 @@ def save_data(ctx, stats, turns):
         "memory_migrations": ctx.memory.get("memory_migrations", []),
         "inner_goals": ctx.memory.get("inner_goals", [])[-5:],
         "pending_messages": ctx.memory.get("pending_messages", []),
+        "delivery_debug": ctx.memory.get("delivery_debug", {"recent_removed": []}),
+        "display_history": ctx.memory.get("display_history", [])[-DISPLAY_HISTORY_LIMIT:],
         "self_memories": ctx.memory.get("self_memories", [])[-90:],
         "_pending_events": ctx.memory.get("_pending_events", []),
         "life_state": ctx.engine.life_state_dict(),
@@ -345,7 +395,7 @@ def save_data(ctx, stats, turns):
             **ctx.engine.weather_engine.to_dict(),
             **ctx.engine.world.to_dict(),
         },
-        "last_diary_date": ctx.last_diary_date,
+        "last_self_memory_date": ctx.last_self_memory_date,
         "last_event_time": ctx.engine.last_event_time,
     }
     ctx.memory.update(data)
@@ -353,6 +403,23 @@ def save_data(ctx, stats, turns):
     vector_memory = getattr(ctx, "vector_memory", None)
     if vector_memory:
         vector_memory.schedule_sync()
+
+
+def _append_display_history(ctx, turn):
+    if not isinstance(turn, dict):
+        return
+    item = {
+        "id": turn.get("id", ""),
+        "ts": turn.get("ts", datetime.now().strftime("%Y-%m-%dT%H:%M:%S")),
+        "user": turn.get("user", ""),
+        "assistant": turn.get("assistant", ""),
+    }
+    for key in ("image", "media_type", "image_caption", "image_status", "image_job_id"):
+        if turn.get(key):
+            item[key] = turn[key]
+    display = ctx.memory.setdefault("display_history", [])
+    display.append(item)
+    ctx.memory["display_history"] = display[-DISPLAY_HISTORY_LIMIT:]
 
 def save_memory(
     ctx,
@@ -384,6 +451,7 @@ def save_memory(
         turn["image_job_id"] = image_job_id
     ctx.memory["turns"].append(turn)
     ctx.memory["turns"] = ctx.memory["turns"][-TURN_LIMIT:]
+    _append_display_history(ctx, turn)
     return turn["id"]
 
 
@@ -402,6 +470,18 @@ def update_turn_image(ctx, turn_id, *, image="", media_type="image", image_capti
             turn["image_status"] = image_status
         if image_job_id:
             turn["image_job_id"] = image_job_id
+        for display_turn in ctx.memory.get("display_history", []):
+            if isinstance(display_turn, dict) and display_turn.get("id") == turn_id:
+                if image:
+                    display_turn["image"] = image
+                    display_turn["media_type"] = media_type or "image"
+                if image_caption:
+                    display_turn["image_caption"] = image_caption
+                if image_status:
+                    display_turn["image_status"] = image_status
+                if image_job_id:
+                    display_turn["image_job_id"] = image_job_id
+                break
         return True
     return False
 
@@ -742,7 +822,7 @@ def _due_pending_days(ctx, now=None):
     return [day for day, _ in sorted(candidates.items(), key=lambda item: item[1]) if day]
 
 
-def write_diary(ctx, target_day=None):
+def write_self_memory(ctx, target_day=None):
     """Write one factual personal-life index for a completed day."""
     pending = ctx.memory.get("_pending_events", [])
     if not pending:
@@ -761,7 +841,7 @@ def write_diary(ctx, target_day=None):
     # Feelings without an external life anchor should not become long-term memories.
     if not factual_events:
         ctx.memory["_pending_events"] = remaining
-        ctx.last_diary_date = target_day
+        ctx.last_self_memory_date = target_day
         save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["turns"])
         return True
 
@@ -790,20 +870,20 @@ def write_diary(ctx, target_day=None):
         {"role": "user", "content": prompt}
     ]
 
-    result = call_ai(msgs, expect_json=False, enable_thinking=False, endpoint="diary")
+    result = call_ai(msgs, expect_json=False, enable_thinking=False, endpoint="self_memory")
     if result and isinstance(result, str) and result.strip():
-        diary_entry = f"{target_day}：{result.strip()[:400]}"
+        self_memory_entry = f"{target_day}：{result.strip()[:400]}"
         existing = [
             entry for entry in ctx.memory.get("self_memories", [])
             if not (isinstance(entry, dict) and entry.get("text", "").startswith(f"{target_day}："))
         ]
         existing.append({
-            "text": diary_entry,
+            "text": self_memory_entry,
             "ts": datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
         })
         ctx.memory["self_memories"] = existing[-SELF_MEMORY_LIMIT:]
         ctx.memory["_pending_events"] = remaining
-        ctx.last_diary_date = target_day
+        ctx.last_self_memory_date = target_day
         save_data(ctx, {"stress": ctx.engine.stress, "energy": ctx.engine.energy}, ctx.memory["turns"])
         return True
     return False
@@ -813,7 +893,7 @@ def archive_due_self_memories(ctx, now=None):
     """Generate overdue personal-life indexes oldest first; failures remain queued."""
     completed = 0
     for day in _due_pending_days(ctx, now=now):
-        if not write_diary(ctx, target_day=day):
+        if not write_self_memory(ctx, target_day=day):
             break
         completed += 1
     return completed

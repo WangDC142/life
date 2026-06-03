@@ -1,3 +1,4 @@
+import json
 import time
 from datetime import datetime
 
@@ -256,6 +257,64 @@ def build_proactive_judge_prompt(ctx, candidate_event=None):
 
 严格输出 JSON：
 {{"should_message":false,"reason_type":"life_event|miss_user|follow_up|quiet_share|none","event_desc":"","message_intent":"","urgency":0,"cooldown_minutes":20,"allow_image_judge":false,"reason":""}}"""
+
+
+def build_daily_planner_prompt(ctx, payload):
+    """Build the daily planner prompt. It must not call build_today()."""
+    payload = payload or {}
+    commitments = payload.get("future_commitments", []) or []
+    fixed_school = payload.get("fixed_school_slots", []) or []
+    engine_state = payload.get("engine_state", {}) or {}
+
+    mood = engine_state.get("mood", "")
+    stress = engine_state.get("stress", 0)
+    energy = engine_state.get("energy", 0)
+
+    school_section = ""
+    if fixed_school:
+        school_section = (
+            "\n上学日，以下时段必须原样保留（id/start/end 不可改）："
+            + json.dumps(fixed_school, ensure_ascii=False)
+        )
+
+    commitment_section = ""
+    if commitments:
+        slim = [
+            {"title": c.get("title"), "detail": c.get("detail")}
+            for c in commitments[:3]
+        ]
+        commitment_section = (
+            "\n\n今天必须兑现的约定，要安排进对应时段：\n"
+            + json.dumps(slim, ensure_ascii=False)
+        )
+
+    return f"""你是芳乃的日程编排 AI，负责为她拟定一天的真实生活日程。
+
+日期：{payload.get('day')}　天气：{payload.get('weather')}　心情：{mood}　压力：{stress}　精力：{energy}{school_section}{commitment_section}
+
+【任务要求】
+- 从 00:00 到 24:00 排满全天，时段连续不重叠
+- 必须包含两段睡眠（00:00-05:50左右、22:30-24:00左右）和早中晚三餐
+- 学校时段严格按上述 id/start/end 原样保留
+- 其余时段根据天气、心情自由发挥，任务名要具体有生活感
+- 严格只输出标准 JSON 字符串，不要任何多余解释、不要 markdown
+
+{{
+  "theme": "今日主题",
+  "tone": "情绪底色",
+  "main_goal": "今天想做到的事",
+  "planner_reason": "简短理由",
+  "tasks": [
+    {{
+      "id": "唯一id",
+      "title": "任务名",
+      "start": "HH:MM",
+      "end": "HH:MM",
+      "category": "rest|home|school|commute|shrine|practice|study|private|free",
+      "interruptible": true
+    }}
+  ]
+}}"""
 
 
 def _entry_time_label(entry):

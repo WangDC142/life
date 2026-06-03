@@ -1,3 +1,15 @@
+6月3日更新
+feat: 简化 daily_planner 日程流并移除固定主线系统
+
+* 当前核心结构为 5 个 AI 协作：芳乃扮演 AI、主动消息 AI、计划变更 AI、判断生图 AI、日程制定 AI
+* 后端保留世界状态与生活节奏：时间、天气、学校日、心情、压力、精力、当前任务和外部生图投递
+* 记忆层作为数据库使用：`daily_memory -> daily_memories` 记录关系/对话总结，`self_memory -> self_memories` 记录芳乃自己的生活事件纪要
+* `daily_planner` 主导每日完整日程，学校日只硬固定 `school_morning 08:00-12:00` 和 `school_afternoon 14:00-17:00`
+* `12:00-14:00` 午饭和午休不再固定为 `lunch_school`，交给 AI 根据天气、状态和约定自由安排
+* future commitments 由计划变更 AI 写入，到期后交给日程制定 AI 安排；后端只做保存、校验和 fulfilled 标记
+* 今日 `plan_update` 会叠加在 AI 日程上：按 `target_task_id` 替换/标记原任务块，沿用原任务时间，不做全局时间重排
+* 调试页已移除旧主线/线程 UI，`/api/debug/life` 保留日程来源、planner reason 和 validation errors 以追踪 AI 日程状态
+
 6月1日更新
 feat: 接入未来约定系统，支持跨日计划承诺
 
