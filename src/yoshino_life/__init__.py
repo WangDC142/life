@@ -1,0 +1,1 @@
+"""Yoshino life system package."""

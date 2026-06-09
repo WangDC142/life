@@ -1,0 +1,9 @@
+{
+  "audio_enabled": true,
+  "volume": 1.0,
+  "ref_audio_path": "D:/1sora/life/assets/voice_refs/suz204_002.wav",
+  "ref_source_path": "D:\\BaiduNetdiskDownload\\星光咖啡馆\\CafeStella\\CafeStella\\_提取素材_按类别整理\\01_原版语音_OGG_按文件名含角色前缀\\suz204_002.ogg",
+  "prompt_text": "してるところもあるね。っていうか、個人でやってるとそうしないと間に合わないだろうね",
+  "prompt_lang": "ja",
+  "text_lang": "zh"
+}

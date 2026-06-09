@@ -1,3 +1,65 @@
+## 当前项目结构
+
+项目已按功能区重构，源码集中在 `src/yoshino_life/`，运行数据、静态资产、生成物和外部服务分别拆出：
+
+- `src/yoshino_life/app/`：Flask 服务入口、路由和运行上下文
+- `src/yoshino_life/ai/`：AI 客户端和 prompt 构建
+- `src/yoshino_life/life/`：生活引擎、日程编排、生活素材
+- `src/yoshino_life/memory/`：记忆读写、质量控制、文本/向量检索
+- `src/yoshino_life/media/image/`：发图判断、图像 prompt、图片任务、外部生图客户端
+- `src/yoshino_life/media/voice/`：语音设置、ASR/TTS、GPT-SoVITS 启动封装
+- `src/yoshino_life/social/`：社交话题抓取和缓存
+- `web/`：聊天页和生活调试页
+- `data/`：运行状态、记忆 JSON、社交缓存
+- `assets/`：头像、角色参考图、背景图、persona、语音参考
+- `output/`：生成图片、生成语音、prompt debug、临时渲染输出
+- `integrations/`：外部 GPT-SoVITS 与 yuyin 语音包；仓库只提交说明文件，外部项目和模型文件保留在本地
+- `tests/`：业务测试与向量记忆工具
+
+更完整的目录说明见 [`PROJECT_STRUCTURE.md`](PROJECT_STRUCTURE.md)。
+
+## 运行方式
+
+启动主服务：
+
+```powershell
+python -m src.yoshino_life.app.server
+```
+
+默认地址：
+
+- 主聊天页：`http://localhost:5000/`
+- 生活调试页：`http://localhost:5000/debug/life`
+
+手动启动 GPT-SoVITS：
+
+```powershell
+.\scripts\start_gpt_sovits_api.ps1
+```
+
+## 测试
+
+默认测试会忽略 `integrations/`、`output/`、`data/` 等非业务测试目录：
+
+```powershell
+python -m pytest -q
+```
+
+向量记忆旁路工具：
+
+```powershell
+python -m tests.test_memory_vector --rebuild
+python -m tests.test_memory_vector "我喜欢什么天气"
+```
+
+## 当前边界
+
+图像能力分为两层：`src/yoshino_life/media/image/` 负责芳乃系统如何判断、构建 prompt、提交和回填图片任务；真正的生图后端通过 `IMAGE_API_BASE_URL` 访问，可以作为外部服务独立运行。
+
+语音能力当前集中在 `src/yoshino_life/media/voice/service.py`，外部 GPT-SoVITS 项目放在 `integrations/gpt_sovits/`，yuyin/Vosk 语音包放在 `integrations/yuyin/`。
+
+## 历史更新
+
 6月3日更新
 feat: 简化 daily_planner 日程流并移除固定主线系统
 
@@ -89,9 +151,9 @@ feat: 优化芳乃记忆系统与主动消息连续性
 
   - 安装实验依赖：`pip install -r requirements-vector.txt`
   - 首次运行会下载本地中文向量模型 `BAAI/bge-small-zh-v1.5`
-  - 重建索引：`python test_memory_vector.py --rebuild`
-  - 查询记忆：`python test_memory_vector.py "我喜欢什么天气"`
-  - 向量索引保存在 `memory/qdrant/`，仅供调试，不参与芳乃当前聊天 prompt
+  - 重建索引：`python -m tests.test_memory_vector --rebuild`
+  - 查询记忆：`python -m tests.test_memory_vector "我喜欢什么天气"`
+  - 向量索引保存在 `data/memory/qdrant/`，仅供调试，不参与芳乃当前聊天 prompt
 
 ## 设计原则：专门的 AI 做专门的判断
 

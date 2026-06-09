@@ -1,0 +1,2762 @@
+{
+    "self_memories": [
+        {
+            "text": "05月29日：傍晚练习时，转身后的落脚还不够稳，记下了需要重练的段落。晚上看恋爱小说，有一段情节很打动自己。深夜洗完澡安静下来，忽然有点想撒娇。",
+            "ts": "2026-05-30T02:00:21"
+        },
+        {
+            "text": "05月30日：深夜就寝时偶有想念涌上心头，随即入睡。清晨醒来，看到晨光照在神社屋顶上很好看。早晨清扫神社时发现落叶比平时多，扫完之后手臂有些发酸。上午在学校，课间听到同学讨论没见过的话题，未能参与；课上老师表扬了作业。午休时悄悄想了一下将臣大人。下午放学回神社的路上，看到一家新开的店铺，途中又涌起一阵想念。傍晚回到神社，发现香油钱箱比平时重了一点，随后看到夕阳落在神社屋檐上。晚上临时休息时，想念再次出现。",
+            "ts": "2026-05-31T02:00:54"
+        },
+        {
+            "text": "05月31日：从深夜到清晨，芳乃在就寝和起床洗漱时都感到想念涌上心头。上午在学校上课，下午继续课程及参加社团活动的过程中，这种心绪依然延续。傍晚，芳乃清点护身符时发现少了一个。随后，她请茉子看过练习，确认转身时袖摆会挡住落脚视线。",
+            "ts": "2026-06-01T02:00:43"
+        },
+        {
+            "text": "06月01日：傍晚在调整袖摆后完整跳过一遍，转身处的稳定性比之前有所提升。",
+            "ts": "2026-06-02T14:28:17"
+        },
+        {
+            "text": "06月03日：下了好几天的雨终于停了。下午放学路上，阳光从云缝里漏下来，空气里还残留着雨水的味道，芳乃想着要把这份放晴后的晴朗分享给将臣大人。",
+            "ts": "2026-06-04T10:44:24"
+        }
+    ],
+    "_pending_events": [],
+    "life_state": {
+        "orchestrator": {
+            "recent_life_history": [],
+            "plan_modifications": [
+                {
+                    "id": "chg_1780047046724_1",
+                    "created_at": "2026-05-29T17:30:46",
+                    "source": "user_request",
+                    "scope": "today_only",
+                    "change_type": "skip_task",
+                    "target_task_id": "study",
+                    "applied": true,
+                    "effect_summary": "今晚不写作业，先休息。",
+                    "request_text": "将臣要求芳乃今晚先不写作业。",
+                    "emotional_note": "芳乃知道这是将臣关心她，但也担心他只是想让她偷懒。",
+                    "reply_text": "芳乃答应今晚不碰作业，但提醒之后可能需要补偿。",
+                    "change_detail": {},
+                    "target_date": ""
+                },
+                {
+                    "id": "chg_1780103150721_2",
+                    "created_at": "2026-05-30T09:05:50",
+                    "source": "user_request",
+                    "scope": "today_only",
+                    "change_type": "note_preference",
+                    "target_task_id": "night_private",
+                    "applied": true,
+                    "effect_summary": "芳乃同意若下雨则在睡前聊天，可能占用原小说时间",
+                    "request_text": "这就是我要批评你的地方了芳乃\n昨天晚上怎么那么晚才睡\n想我的话就睡前找我聊个够呀",
+                    "emotional_note": "带着害羞但暗自期待的心情",
+                    "reply_text": "我、我才不是故意熬夜……是雨声太响了睡不着，才不是一直在想将臣大人的事。|||不过您既然这么说了，今晚要是再下雨，我就来找您聊天……可不许嫌我烦。",
+                    "change_detail": {},
+                    "target_date": ""
+                },
+                {
+                    "id": "chg_1780133198653_3",
+                    "created_at": "2026-05-30T17:26:38",
+                    "source": "user_request",
+                    "scope": "today_only",
+                    "change_type": "skip_task",
+                    "target_task_id": "night_private",
+                    "applied": true,
+                    "effect_summary": "跳过洗澡后看恋爱小说",
+                    "request_text": "嗯嗯，也等不到今晚了\n现在就睡会去了\n这两天准备比赛有点累",
+                    "emotional_note": "将臣大人辛苦了，安心睡吧",
+                    "reply_text": "嗯，将臣大人辛苦了。困了的话就不要勉强自己，现在好好睡吧。……睡前记得把被子盖好哦。",
+                    "change_detail": {},
+                    "target_date": ""
+                },
+                {
+                    "id": "chg_1780455257026_4",
+                    "created_at": "2026-06-03T10:54:17",
+                    "source": "user_request",
+                    "scope": "today_only",
+                    "change_type": "note_preference",
+                    "target_task_id": "lunch_school",
+                    "applied": true,
+                    "effect_summary": "将臣希望在午饭时间顺便查看报社有没有关于中国的报纸，芳乃答应午休时去查看，记作偏好但不改变原有计划。",
+                    "request_text": "待会吃午饭的时候顺便看看报社有没有关于中国的报纸可以吗",
+                    "emotional_note": "芳乃积极答应，希望能找到将臣大人感兴趣的内容。",
+                    "reply_text": "当然可以…！待会午休我就去查看一下。希望能找到将臣大人感兴趣的内容。😊",
+                    "change_detail": {},
+                    "target_date": ""
+                }
+            ],
+            "future_commitments": [
+                {
+                    "id": "fc_1780502186584",
+                    "date": "06月15日",
+                    "slot_hint": "flexible",
+                    "title": "明日看紫阳花",
+                    "detail": "芳乃答应明日给将臣大人看神社的紫阳花。",
+                    "source": "user_request",
+                    "created_at": "2026-06-03T23:56:26",
+                    "fulfilled": false
+                }
+            ],
+            "interruption_log": [
+                {
+                    "task_id": "dinner",
+                    "task_title": "吃晚饭",
+                    "timestamp": "2026-05-31T19:39:25",
+                    "message_count": 1,
+                    "interrupted_minutes": 0,
+                    "impact": "light",
+                    "note": ""
+                },
+                {
+                    "task_id": "study",
+                    "task_title": "临时休息",
+                    "timestamp": "2026-05-31T19:46:18",
+                    "message_count": 5,
+                    "interrupted_minutes": 3,
+                    "impact": "light",
+                    "note": ""
+                },
+                {
+                    "task_id": "night_private",
+                    "task_title": "临时休息",
+                    "timestamp": "2026-05-31T21:05:38",
+                    "message_count": 3,
+                    "interrupted_minutes": 4,
+                    "impact": "light",
+                    "note": ""
+                },
+                {
+                    "task_id": "night_private",
+                    "task_title": "临时休息",
+                    "timestamp": "2026-05-31T21:28:10",
+                    "message_count": 1,
+                    "interrupted_minutes": 0,
+                    "impact": "light",
+                    "note": ""
+                },
+                {
+                    "task_id": "night_private",
+                    "task_title": "临时休息",
+                    "timestamp": "2026-05-31T21:59:59",
+                    "message_count": 2,
+                    "interrupted_minutes": 2,
+                    "impact": "light",
+                    "note": ""
+                },
+                {
+                    "task_id": "school_morning",
+                    "task_title": "在学校上课",
+                    "timestamp": "2026-06-01T10:17:04",
+                    "message_count": 3,
+                    "interrupted_minutes": 3,
+                    "impact": "light",
+                    "note": ""
+                },
+                {
+                    "task_id": "lunch_school",
+                    "task_title": "和同学吃午饭",
+                    "timestamp": "2026-06-01T12:08:42",
+                    "message_count": 1,
+                    "interrupted_minutes": 0,
+                    "impact": "light",
+                    "note": ""
+                },
+                {
+                    "task_id": "return_shrine",
+                    "task_title": "放学路上留意可拍给将臣大人的景色",
+                    "timestamp": "2026-06-01T15:57:43",
+                    "message_count": 4,
+                    "interrupted_minutes": 10,
+                    "impact": "light",
+                    "note": ""
+                },
+                {
+                    "task_id": "dinner",
+                    "task_title": "吃晚饭",
+                    "timestamp": "2026-06-01T19:00:36",
+                    "message_count": 2,
+                    "interrupted_minutes": 9,
+                    "impact": "light",
+                    "note": ""
+                },
+                {
+                    "task_id": "study",
+                    "task_title": "临时休息",
+                    "timestamp": "2026-06-01T20:16:06",
+                    "message_count": 2,
+                    "interrupted_minutes": 7,
+                    "impact": "light",
+                    "note": ""
+                },
+                {
+                    "task_id": "sleep",
+                    "task_title": "就寝中",
+                    "timestamp": "2026-06-01T22:36:02",
+                    "message_count": 1,
+                    "interrupted_minutes": 0,
+                    "impact": "light",
+                    "note": ""
+                },
+                {
+                    "task_id": "dinner",
+                    "task_title": "吃晚饭",
+                    "timestamp": "2026-06-02T19:37:54",
+                    "message_count": 2,
+                    "interrupted_minutes": 2,
+                    "impact": "light",
+                    "note": ""
+                },
+                {
+                    "task_id": "study",
+                    "task_title": "写作业和整理笔记",
+                    "timestamp": "2026-06-02T19:40:00",
+                    "message_count": 1,
+                    "interrupted_minutes": 0,
+                    "impact": "light",
+                    "note": ""
+                },
+                {
+                    "task_id": "school_morning",
+                    "task_title": "在学校上课",
+                    "timestamp": "2026-06-03T10:35:57",
+                    "message_count": 2,
+                    "interrupted_minutes": 1,
+                    "impact": "light",
+                    "note": ""
+                },
+                {
+                    "task_id": "school_morning",
+                    "task_title": "在学校上课",
+                    "timestamp": "2026-06-03T10:53:26",
+                    "message_count": 1,
+                    "interrupted_minutes": 0,
+                    "impact": "light",
+                    "note": ""
+                },
+                {
+                    "task_id": "sleep",
+                    "task_title": "就寝中",
+                    "timestamp": "2026-06-03T23:56:00",
+                    "message_count": 1,
+                    "interrupted_minutes": 0,
+                    "impact": "light",
+                    "note": ""
+                },
+                {
+                    "task_id": "school_afternoon",
+                    "task_title": "下午课程",
+                    "timestamp": "2026-06-04T15:05:44",
+                    "message_count": 1,
+                    "interrupted_minutes": 0,
+                    "impact": "light",
+                    "note": ""
+                },
+                {
+                    "task_id": "review",
+                    "task_title": "明日小测默背要点",
+                    "timestamp": "2026-06-04T21:13:30",
+                    "message_count": 2,
+                    "interrupted_minutes": 10,
+                    "impact": "delayed",
+                    "note": ""
+                },
+                {
+                    "task_id": "school_morning",
+                    "task_title": "上午课程",
+                    "timestamp": "2026-06-08T09:43:25",
+                    "message_count": 1,
+                    "interrupted_minutes": 0,
+                    "impact": "light",
+                    "note": ""
+                },
+                {
+                    "task_id": "lunch",
+                    "task_title": "家中午餐",
+                    "timestamp": "2026-06-08T12:31:10",
+                    "message_count": 1,
+                    "interrupted_minutes": 0,
+                    "impact": "light",
+                    "note": ""
+                }
+            ],
+            "prepared_plans": {
+                "05月30日": {
+                    "date": "05月30日",
+                    "source": "rule_fallback",
+                    "prepared_at": "2026-05-29T21:01:00",
+                    "theme": "",
+                    "tone": "",
+                    "main_goal": "",
+                    "planner_reason": "rule fallback",
+                    "tasks": [],
+                    "planner_validation_errors": []
+                },
+                "05月31日": {
+                    "date": "05月31日",
+                    "source": "rule_fallback",
+                    "prepared_at": "2026-05-30T21:00:18",
+                    "theme": "",
+                    "tone": "",
+                    "main_goal": "",
+                    "planner_reason": "rule fallback",
+                    "tasks": [],
+                    "planner_validation_errors": []
+                },
+                "06月01日": {
+                    "date": "06月01日",
+                    "source": "rule_fallback",
+                    "prepared_at": "2026-05-31T21:00:30",
+                    "theme": "",
+                    "tone": "",
+                    "main_goal": "",
+                    "planner_reason": "rule fallback",
+                    "tasks": [],
+                    "planner_validation_errors": []
+                },
+                "06月02日": {
+                    "date": "06月02日",
+                    "source": "rule_fallback",
+                    "prepared_at": "2026-06-01T21:00:45",
+                    "theme": "",
+                    "tone": "",
+                    "main_goal": "",
+                    "planner_reason": "rule fallback",
+                    "tasks": [],
+                    "planner_validation_errors": []
+                },
+                "06月03日": {
+                    "date": "06月03日",
+                    "source": "rule_fallback",
+                    "theme": "",
+                    "tone": "",
+                    "main_goal": "",
+                    "planner_reason": "rule fallback",
+                    "tasks": [],
+                    "planner_validation_errors": [],
+                    "prepared_at": "2026-06-03T09:18:22"
+                },
+                "06月04日": {
+                    "date": "06月04日",
+                    "source": "daily_planner",
+                    "theme": "晴朗上学日的悠然节拍",
+                    "tone": "平静",
+                    "main_goal": "专注课堂，平衡学习与休息",
+                    "planner_reason": "精力适中，利用晴日保持平稳节奏，适当穿插放松",
+                    "tasks": [
+                        {
+                            "id": "sleep_night",
+                            "title": "深眠",
+                            "start": "00:00",
+                            "end": "05:50",
+                            "category": "rest",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "morning_wash",
+                            "title": "洗漱换衣",
+                            "start": "05:50",
+                            "end": "06:10",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "breakfast",
+                            "title": "慢享早餐：米饭、味噌汤与玉子烧",
+                            "start": "06:10",
+                            "end": "06:40",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "morning_reading",
+                            "title": "窗边晨读《枕草子》片段",
+                            "start": "06:40",
+                            "end": "07:00",
+                            "category": "private",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "prepare_school",
+                            "title": "检查书包与便当",
+                            "start": "07:00",
+                            "end": "07:20",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "commute_to_school",
+                            "title": "沿樱花小道步行上学",
+                            "start": "07:20",
+                            "end": "07:50",
+                            "category": "commute",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "pre_class",
+                            "title": "课前准备与同学闲聊",
+                            "start": "07:50",
+                            "end": "08:00",
+                            "category": "school",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "school_morning",
+                            "title": "上午课程",
+                            "start": "08:00",
+                            "end": "12:00",
+                            "category": "school",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [
+                                [
+                                    "课间听到同学讨论没听过的话题",
+                                    "课间同学们聊起你不太懂的话题，你有点插不上话，想和将臣大人说说这种小小的孤单。",
+                                    45,
+                                    0.5
+                                ],
+                                [
+                                    "老师表扬了你的作业",
+                                    "老师表扬了你的作业，你第一个想告诉的人是将臣大人。",
+                                    50,
+                                    0.85
+                                ]
+                            ],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "commute_home_lunch",
+                            "title": "快步回家吃午饭",
+                            "start": "12:00",
+                            "end": "12:20",
+                            "category": "commute",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "lunch",
+                            "title": "午饭：盐烤鲑鱼与蔬菜沙拉",
+                            "start": "12:20",
+                            "end": "12:50",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "rest_after_lunch",
+                            "title": "沙发小憩发呆",
+                            "start": "12:50",
+                            "end": "13:10",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "nap",
+                            "title": "短时午睡恢复精力",
+                            "start": "13:10",
+                            "end": "13:40",
+                            "category": "rest",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "prepare_back",
+                            "title": "整理仪容与下午课本",
+                            "start": "13:40",
+                            "end": "13:50",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "commute_back_school",
+                            "title": "穿过商店街回校",
+                            "start": "13:50",
+                            "end": "14:00",
+                            "category": "commute",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "school_afternoon",
+                            "title": "下午课程",
+                            "start": "14:00",
+                            "end": "17:00",
+                            "category": "school",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "after_class",
+                            "title": "和朋友在中庭分享零食",
+                            "start": "17:00",
+                            "end": "17:30",
+                            "category": "free",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "commute_home_evening",
+                            "title": "夕阳下散步回家",
+                            "start": "17:30",
+                            "end": "18:00",
+                            "category": "commute",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "dinner",
+                            "title": "晚餐：亲子丼与冷豆腐",
+                            "start": "18:00",
+                            "end": "18:40",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "clean_up",
+                            "title": "帮忙收拾厨房与洗餐具",
+                            "start": "18:40",
+                            "end": "19:00",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "homework",
+                            "title": "数学作业与英语单词复习",
+                            "start": "19:00",
+                            "end": "20:00",
+                            "category": "study",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "bath",
+                            "title": "泡澡放松肩膀",
+                            "start": "20:00",
+                            "end": "20:20",
+                            "category": "home",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "free_time",
+                            "title": "听广播与手账涂鸦",
+                            "start": "20:20",
+                            "end": "21:00",
+                            "category": "free",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "review",
+                            "title": "明日小测默背要点",
+                            "start": "21:00",
+                            "end": "21:40",
+                            "category": "study",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "stretch",
+                            "title": "睡前轻度拉伸",
+                            "start": "21:40",
+                            "end": "22:00",
+                            "category": "private",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "bedtime_routine",
+                            "title": "刷牙、调暗灯光、准备被褥",
+                            "start": "22:00",
+                            "end": "22:30",
+                            "category": "home",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "sleep_night2",
+                            "title": "沉入梦乡",
+                            "start": "22:30",
+                            "end": "24:00",
+                            "category": "rest",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        }
+                    ],
+                    "prepared_at": "2026-06-04T10:54:35"
+                },
+                "06月05日": {
+                    "date": "06月05日",
+                    "source": "daily_planner",
+                    "theme": "从零开始恢复的晴日",
+                    "tone": "清爽宁静",
+                    "main_goal": "不勉强自己完成学校功课，好好吃三餐，慢慢充电",
+                    "planner_reason": "精力枯竭但天气晴好，适合用悠闲的日常小事缓缓回血",
+                    "tasks": [
+                        {
+                            "id": "sleep_night",
+                            "title": "深度睡眠",
+                            "start": "00:00",
+                            "end": "05:50",
+                            "category": "rest",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "morning_routine",
+                            "title": "洗漱更衣，涂防晒霜",
+                            "start": "05:50",
+                            "end": "06:10",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "breakfast",
+                            "title": "享用早餐：米饭、烤鲑鱼与味噌汤",
+                            "start": "06:10",
+                            "end": "06:40",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "morning_reading",
+                            "title": "在阳台轻声晨读",
+                            "start": "06:40",
+                            "end": "07:20",
+                            "category": "study",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "prep_bag",
+                            "title": "检查书包和便当盒",
+                            "start": "07:20",
+                            "end": "07:30",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "commute_am",
+                            "title": "乘电车上学，看窗外晴朗街景",
+                            "start": "07:30",
+                            "end": "08:00",
+                            "category": "commute",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "school_morning",
+                            "title": "上午课程",
+                            "start": "08:00",
+                            "end": "12:00",
+                            "category": "school",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [
+                                [
+                                    "课间听到同学讨论没听过的话题",
+                                    "课间同学们聊起你不太懂的话题，你有点插不上话，想和将臣大人说说这种小小的孤单。",
+                                    45,
+                                    0.5
+                                ],
+                                [
+                                    "老师表扬了你的作业",
+                                    "老师表扬了你的作业，你第一个想告诉的人是将臣大人。",
+                                    50,
+                                    0.85
+                                ]
+                            ],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "lunch",
+                            "title": "屋顶的便当时光，晒晒太阳",
+                            "start": "12:00",
+                            "end": "12:30",
+                            "category": "free",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "library_rest",
+                            "title": "图书馆翻阅旅行杂志",
+                            "start": "12:30",
+                            "end": "13:00",
+                            "category": "free",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "tree_bench",
+                            "title": "在樱花树下长凳上小憩",
+                            "start": "13:00",
+                            "end": "13:50",
+                            "category": "free",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "goto_class",
+                            "title": "走回教室准备下午课程",
+                            "start": "13:50",
+                            "end": "14:00",
+                            "category": "school",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "school_afternoon",
+                            "title": "下午课程",
+                            "start": "14:00",
+                            "end": "17:00",
+                            "category": "school",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "commute_pm",
+                            "title": "和朋友逛便利店，买苏打冰棒",
+                            "start": "17:00",
+                            "end": "17:30",
+                            "category": "commute",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "home_arrival",
+                            "title": "换家居服，给猫添粮",
+                            "start": "17:30",
+                            "end": "18:00",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "dinner",
+                            "title": "晚餐：妈妈特制咖喱饭",
+                            "start": "18:00",
+                            "end": "18:40",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "homework",
+                            "title": "在书桌前写数学练习册",
+                            "start": "18:40",
+                            "end": "19:30",
+                            "category": "study",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "bath",
+                            "title": "泡澡放松，透过窗户看星星",
+                            "start": "19:30",
+                            "end": "20:00",
+                            "category": "home",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "tv_time",
+                            "title": "和妹妹一起看动画片",
+                            "start": "20:00",
+                            "end": "21:00",
+                            "category": "free",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "night_review",
+                            "title": "复习古文，预习明日语法",
+                            "start": "21:00",
+                            "end": "22:00",
+                            "category": "study",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "night_routine",
+                            "title": "刷牙、写手帐、铺好床铺",
+                            "start": "22:00",
+                            "end": "22:30",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "sleep_night2",
+                            "title": "安睡到天明",
+                            "start": "22:30",
+                            "end": "24:00",
+                            "category": "rest",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        }
+                    ],
+                    "prepared_at": "2026-06-05T00:02:34"
+                },
+                "06月06日": {
+                    "date": "06月06日",
+                    "source": "rule_fallback",
+                    "theme": "",
+                    "tone": "",
+                    "main_goal": "",
+                    "planner_reason": "rule fallback",
+                    "tasks": [],
+                    "planner_validation_errors": [
+                        "daily_planner returned no usable plan"
+                    ],
+                    "prepared_at": "2026-06-06T13:44:38"
+                },
+                "06月07日": {
+                    "date": "06月07日",
+                    "source": "daily_planner",
+                    "theme": "平静修复日",
+                    "tone": "恬淡",
+                    "main_goal": "保持最低限度精力支出，平安度过上学日",
+                    "planner_reason": "精力清零，只需缓慢补充，避免任何额外刺激",
+                    "tasks": [
+                        {
+                            "id": "sleep1",
+                            "title": "深度睡眠",
+                            "start": "00:00",
+                            "end": "05:50",
+                            "category": "rest",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "wakeup",
+                            "title": "起床与晨间洗漱",
+                            "start": "05:50",
+                            "end": "06:00",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "breakfast",
+                            "title": "安静的早餐",
+                            "start": "06:00",
+                            "end": "06:30",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "morning_organize",
+                            "title": "整理今日学具",
+                            "start": "06:30",
+                            "end": "07:00",
+                            "category": "private",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "morning_prep",
+                            "title": "换校服与晨间准备",
+                            "start": "07:00",
+                            "end": "07:30",
+                            "category": "private",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "commute_morning",
+                            "title": "缓步上学",
+                            "start": "07:30",
+                            "end": "07:50",
+                            "category": "commute",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "pre_class",
+                            "title": "到校整理与课前静心",
+                            "start": "07:50",
+                            "end": "08:00",
+                            "category": "school",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "school_morning",
+                            "title": "上午课程",
+                            "start": "08:00",
+                            "end": "12:00",
+                            "category": "school",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [
+                                [
+                                    "课间听到同学讨论没听过的话题",
+                                    "课间同学们聊起你不太懂的话题，你有点插不上话，想和将臣大人说说这种小小的孤单。",
+                                    45,
+                                    0.5
+                                ],
+                                [
+                                    "老师表扬了你的作业",
+                                    "老师表扬了你的作业，你第一个想告诉的人是将臣大人。",
+                                    50,
+                                    0.85
+                                ]
+                            ],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "lunch",
+                            "title": "午间便当",
+                            "start": "12:00",
+                            "end": "12:30",
+                            "category": "school",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "after_lunch_rest",
+                            "title": "教室里小憩",
+                            "start": "12:30",
+                            "end": "13:00",
+                            "category": "free",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "library",
+                            "title": "图书馆自习",
+                            "start": "13:00",
+                            "end": "13:50",
+                            "category": "study",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "pre_afternoon",
+                            "title": "下午课前准备",
+                            "start": "13:50",
+                            "end": "14:00",
+                            "category": "school",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "school_afternoon",
+                            "title": "下午课程与社团",
+                            "start": "14:00",
+                            "end": "17:00",
+                            "category": "school",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "commute_evening",
+                            "title": "放学归途",
+                            "start": "17:00",
+                            "end": "17:20",
+                            "category": "commute",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "arrive_home",
+                            "title": "到家更衣休息",
+                            "start": "17:20",
+                            "end": "17:30",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "dinner",
+                            "title": "温热的晚餐",
+                            "start": "17:30",
+                            "end": "18:00",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "evening_walk",
+                            "title": "傍晚散步透气",
+                            "start": "18:00",
+                            "end": "19:00",
+                            "category": "free",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "homework",
+                            "title": "完成作业与复习",
+                            "start": "19:00",
+                            "end": "20:00",
+                            "category": "study",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "shower",
+                            "title": "沐浴放松",
+                            "start": "20:00",
+                            "end": "21:00",
+                            "category": "private",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "night_reading",
+                            "title": "翻几页闲书",
+                            "start": "21:00",
+                            "end": "22:00",
+                            "category": "free",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "wind_down",
+                            "title": "睡前冥想与护肤",
+                            "start": "22:00",
+                            "end": "22:30",
+                            "category": "private",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "sleep2",
+                            "title": "沉入安眠",
+                            "start": "22:30",
+                            "end": "24:00",
+                            "category": "rest",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        }
+                    ],
+                    "prepared_at": "2026-06-07T23:13:09"
+                },
+                "06月08日": {
+                    "date": "06月08日",
+                    "source": "daily_planner",
+                    "theme": "雨天的和缓节奏",
+                    "tone": "温润平静",
+                    "main_goal": "专注课堂，保持内心的平和与身体的舒适",
+                    "planner_reason": "小雨天气宜静不宜动，安排午间回家休息，穿插听雨阅读与茶歇，舒缓压力。",
+                    "tasks": [
+                        {
+                            "id": "sleep_1",
+                            "title": "深夜安眠",
+                            "start": "00:00",
+                            "end": "05:50",
+                            "category": "rest",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "wake_up",
+                            "title": "晨间唤醒",
+                            "start": "05:50",
+                            "end": "06:00",
+                            "category": "private",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "morning_routine",
+                            "title": "晨间洗漱与护肤",
+                            "start": "06:00",
+                            "end": "06:20",
+                            "category": "private",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "breakfast",
+                            "title": "温馨早餐",
+                            "start": "06:20",
+                            "end": "06:50",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "morning_reading",
+                            "title": "晨间诵读",
+                            "start": "06:50",
+                            "end": "07:10",
+                            "category": "study",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "prep_school",
+                            "title": "出门准备",
+                            "start": "07:10",
+                            "end": "07:20",
+                            "category": "private",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "commute_to_school",
+                            "title": "雨中步行上学",
+                            "start": "07:20",
+                            "end": "07:50",
+                            "category": "commute",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "before_class",
+                            "title": "课前整理与问候",
+                            "start": "07:50",
+                            "end": "08:00",
+                            "category": "school",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "school_morning",
+                            "title": "上午课程",
+                            "start": "08:00",
+                            "end": "12:00",
+                            "category": "school",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [
+                                [
+                                    "课间听到同学讨论没听过的话题",
+                                    "课间同学们聊起你不太懂的话题，你有点插不上话，想和将臣大人说说这种小小的孤单。",
+                                    45,
+                                    0.5
+                                ],
+                                [
+                                    "老师表扬了你的作业",
+                                    "老师表扬了你的作业，你第一个想告诉的人是将臣大人。",
+                                    50,
+                                    0.85
+                                ]
+                            ],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "commute_home_lunch",
+                            "title": "撑伞归家",
+                            "start": "12:00",
+                            "end": "12:15",
+                            "category": "commute",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "lunch",
+                            "title": "家中午餐",
+                            "start": "12:15",
+                            "end": "12:45",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "nap",
+                            "title": "午间小憩",
+                            "start": "12:45",
+                            "end": "13:15",
+                            "category": "rest",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "reading",
+                            "title": "听雨阅读",
+                            "start": "13:15",
+                            "end": "13:40",
+                            "category": "free",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "commute_to_school_pm",
+                            "title": "再度雨中漫步",
+                            "start": "13:40",
+                            "end": "13:55",
+                            "category": "commute",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "prep_pm_class",
+                            "title": "午后备品",
+                            "start": "13:55",
+                            "end": "14:00",
+                            "category": "school",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "school_afternoon",
+                            "title": "下午课程",
+                            "start": "14:00",
+                            "end": "17:00",
+                            "category": "school",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "commute_home_evening",
+                            "title": "雨后归途",
+                            "start": "17:00",
+                            "end": "17:20",
+                            "category": "commute",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "tea_time",
+                            "title": "放学茶歇",
+                            "start": "17:20",
+                            "end": "17:50",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "help_dinner",
+                            "title": "协助备餐",
+                            "start": "17:50",
+                            "end": "18:10",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "dinner",
+                            "title": "晚间团圆饭",
+                            "start": "18:10",
+                            "end": "18:40",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "cleanup",
+                            "title": "餐后整理",
+                            "start": "18:40",
+                            "end": "19:00",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "evening_study",
+                            "title": "夜自习",
+                            "start": "19:00",
+                            "end": "20:30",
+                            "category": "study",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "bath",
+                            "title": "舒心沐浴",
+                            "start": "20:30",
+                            "end": "21:00",
+                            "category": "private",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "journal",
+                            "title": "夜间日记与冥想",
+                            "start": "21:00",
+                            "end": "22:00",
+                            "category": "private",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "prep_sleep",
+                            "title": "睡前准备与拉伸",
+                            "start": "22:00",
+                            "end": "22:30",
+                            "category": "private",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "sleep_2",
+                            "title": "安睡至清晨",
+                            "start": "22:30",
+                            "end": "24:00",
+                            "category": "rest",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        }
+                    ],
+                    "prepared_at": "2026-06-08T09:09:36"
+                },
+                "06月09日": {
+                    "date": "06月09日",
+                    "source": "daily_planner",
+                    "theme": "雨天的静谧日常",
+                    "tone": "宁静",
+                    "main_goal": "在雨天保持专注，完成学校功课，夜晚享受雨声陪伴的独处时光",
+                    "planner_reason": "大雨让世界慢下来，适合用舒缓的节奏平衡学业与休息，减少外出，把家变成疗愈空间",
+                    "tasks": [
+                        {
+                            "id": "sleep_1",
+                            "title": "深层睡眠",
+                            "start": "00:00",
+                            "end": "05:50",
+                            "category": "rest",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "morning_wash",
+                            "title": "起床洗漱、喝温水",
+                            "start": "05:50",
+                            "end": "06:10",
+                            "category": "private",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "breakfast",
+                            "title": "和式早餐：味噌汤与烤鲑鱼",
+                            "start": "06:10",
+                            "end": "06:40",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "morning_reading",
+                            "title": "晨间阅读：《古事记》摘抄",
+                            "start": "06:40",
+                            "end": "07:10",
+                            "category": "study",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "commute_school",
+                            "title": "撑伞步行上学，听雨落伞面的声音",
+                            "start": "07:10",
+                            "end": "07:40",
+                            "category": "commute",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "pre_class",
+                            "title": "整理课本、预习第一节内容",
+                            "start": "07:40",
+                            "end": "08:00",
+                            "category": "school",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "school_morning",
+                            "title": "上午课程",
+                            "start": "08:00",
+                            "end": "12:00",
+                            "category": "school",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [
+                                [
+                                    "课间听到同学讨论没听过的话题",
+                                    "课间同学们聊起你不太懂的话题，你有点插不上话，想和将臣大人说说这种小小的孤单。",
+                                    45,
+                                    0.5
+                                ],
+                                [
+                                    "老师表扬了你的作业",
+                                    "老师表扬了你的作业，你第一个想告诉的人是将臣大人。",
+                                    50,
+                                    0.85
+                                ]
+                            ],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "lunch",
+                            "title": "学校食堂午餐，与朋友闲聊",
+                            "start": "12:00",
+                            "end": "12:30",
+                            "category": "school",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "after_lunch_rest",
+                            "title": "走廊听雨发会儿呆",
+                            "start": "12:30",
+                            "end": "13:00",
+                            "category": "rest",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "nap",
+                            "title": "课桌小憩",
+                            "start": "13:00",
+                            "end": "13:40",
+                            "category": "rest",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "prep_afternoon",
+                            "title": "换好室内鞋，准备下午课程",
+                            "start": "13:40",
+                            "end": "14:00",
+                            "category": "school",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "school_afternoon",
+                            "title": "下午课程",
+                            "start": "14:00",
+                            "end": "17:00",
+                            "category": "school",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "commute_home",
+                            "title": "撑伞回家，顺路买芝麻团子",
+                            "start": "17:00",
+                            "end": "17:30",
+                            "category": "commute",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "change_rest",
+                            "title": "换居家服，给盆栽浇水",
+                            "start": "17:30",
+                            "end": "18:00",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "dinner",
+                            "title": "晚饭：亲子丼与渍物",
+                            "start": "18:00",
+                            "end": "18:30",
+                            "category": "home",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "homework",
+                            "title": "写作业，复习今日数学笔记",
+                            "start": "18:30",
+                            "end": "19:30",
+                            "category": "study",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "shrine_ritual",
+                            "title": "擦拭家中神棚，更换榊枝",
+                            "start": "19:30",
+                            "end": "20:00",
+                            "category": "shrine",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "bath",
+                            "title": "泡柚子澡，听窗外的雨声",
+                            "start": "20:00",
+                            "end": "20:45",
+                            "category": "private",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "skincare",
+                            "title": "护肤、涂抹身体乳",
+                            "start": "20:45",
+                            "end": "21:15",
+                            "category": "private",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "journal",
+                            "title": "写日记，记录雨天的心情",
+                            "start": "21:15",
+                            "end": "21:45",
+                            "category": "private",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "reading_before_sleep",
+                            "title": "读《枕草子》片段",
+                            "start": "21:45",
+                            "end": "22:15",
+                            "category": "free",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "wind_down",
+                            "title": "关窗、检查门窗、最后听一阵雨",
+                            "start": "22:15",
+                            "end": "22:30",
+                            "category": "rest",
+                            "interruptible": true,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        },
+                        {
+                            "id": "sleep_2",
+                            "title": "安稳入眠",
+                            "start": "22:30",
+                            "end": "24:00",
+                            "category": "rest",
+                            "interruptible": false,
+                            "private_thoughts": [
+                                "把眼前的事情认真做好。"
+                            ],
+                            "event_pool": [],
+                            "status": "planned",
+                            "completion": 0.0,
+                            "changed_by": "",
+                            "change_reason": "",
+                            "commitment_id": "",
+                            "variation_reason": "",
+                            "source": "daily_planner"
+                        }
+                    ],
+                    "prepared_at": "2026-06-09T09:05:26"
+                }
+            }
+        }
+    },
+    "world_state": {
+        "weather": "大雨",
+        "weather_changed_at": 1780916945.4437969,
+        "weather_history": [
+            {
+                "date": "06月03日",
+                "weather": "晴"
+            },
+            {
+                "date": "06月04日",
+                "weather": "小雨"
+            },
+            {
+                "date": "06月04日",
+                "weather": "小雨"
+            },
+            {
+                "date": "06月05日",
+                "weather": "小雨"
+            },
+            {
+                "date": "06月07日",
+                "weather": "小雨"
+            },
+            {
+                "date": "06月08日",
+                "weather": "阴"
+            },
+            {
+                "date": "06月08日",
+                "weather": "大雨"
+            }
+        ],
+        "atmosphere": {
+            "humidity": 0.839,
+            "brightness": 0.264,
+            "quietness": 0.617,
+            "outdoor_energy": 0.495,
+            "comfort": 0.294
+        }
+    },
+    "last_self_memory_date": "06月05日",
+    "last_event_time": 1780672169.5237107,
+    "last_interaction": "2026-06-09 10:21"
+}
